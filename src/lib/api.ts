@@ -1,0 +1,73 @@
+import "server-only";
+import type { User } from "@supabase/supabase-js";
+import type { z } from "zod";
+import { createSupabaseServerClient, type SupabaseServerClient } from "@/lib/supabase/server";
+
+export type ApiErrorCode =
+  | "unauthorized"
+  | "invalid_request"
+  | "not_found"
+  | "conflict"
+  | "ai_not_configured"
+  | "ai_rate_limited"
+  | "ai_unavailable"
+  | "ai_invalid_output"
+  | "database_error";
+
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly code: ApiErrorCode,
+    message: string,
+    public readonly details?: unknown,
+  ) {
+    super(message);
+  }
+}
+
+export function errorResponse(error: unknown): Response {
+  if (error instanceof ApiError) {
+    return Response.json(
+      { error: { code: error.code, message: error.message, details: error.details } },
+      { status: error.status },
+    );
+  }
+  console.error(error);
+  return Response.json(
+    { error: { code: "internal_error", message: "Something went wrong. Please try again." } },
+    { status: 500 },
+  );
+}
+
+export async function requireUser(): Promise<{ supabase: SupabaseServerClient; user: User }> {
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new ApiError(401, "unauthorized", "Sign in to continue.");
+  return { supabase, user };
+}
+
+export async function parseJson<T extends z.ZodType>(request: Request, schema: T): Promise<z.infer<T>> {
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    throw new ApiError(400, "invalid_request", "Request body must be valid JSON.");
+  }
+  const result = schema.safeParse(body);
+  if (!result.success) {
+    throw new ApiError(400, "invalid_request", "Some fields are invalid.", {
+      fieldErrors: result.error.issues.map((issue) => ({
+        path: issue.path.join("."),
+        message: issue.message,
+      })),
+    });
+  }
+  return result.data;
+}
+
+export function databaseError(error: { message: string; code?: string }, context: string): ApiError {
+  console.error(`[db] ${context}:`, error.message, error.code ?? "");
+  return new ApiError(500, "database_error", `Could not ${context}. Please try again.`);
+}
