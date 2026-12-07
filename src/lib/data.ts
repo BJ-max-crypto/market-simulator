@@ -10,7 +10,13 @@ export type Project = {
   created_at: string;
 };
 
-export type SimulationStatus = "draft" | "analysis_ready" | "analysis_confirmed" | "population_selected";
+export type SimulationStatus =
+  | "draft"
+  | "analysis_ready"
+  | "analysis_confirmed"
+  | "population_selected"
+  | "simulating"
+  | "simulation_completed";
 
 export type Simulation = {
   id: string;

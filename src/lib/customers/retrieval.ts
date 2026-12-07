@@ -105,6 +105,23 @@ export async function getCustomersByIds(
   return profiles;
 }
 
+/** Every column of each profile, for prompts that should see the whole person. Read-only. */
+export async function getFullCustomerProfiles(
+  supabase: SupabaseClient,
+  ids: string[],
+): Promise<Map<string, Record<string, unknown>>> {
+  const profiles = new Map<string, Record<string, unknown>>();
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data, error } = await supabase
+      .from("customer_profiles")
+      .select("*")
+      .in("id", ids.slice(i, i + 200));
+    if (error) throw databaseError(error, "load customer profiles");
+    for (const row of data ?? []) profiles.set(row.id as string, row as Record<string, unknown>);
+  }
+  return profiles;
+}
+
 export async function getCustomerAttributeCatalog(
   supabase: SupabaseClient,
 ): Promise<CustomerAttributeCatalog> {

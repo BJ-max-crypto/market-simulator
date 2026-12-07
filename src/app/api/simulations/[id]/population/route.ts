@@ -2,6 +2,7 @@ import { ApiError, errorResponse, parseJson, requireUser } from "@/lib/api";
 import { getAnalysisForSimulation, getSimulation } from "@/lib/data";
 import { getSelection, getSelectionMembers, runPopulationSelection } from "@/lib/population/engine";
 import { RunSelectionRequestSchema } from "@/lib/population/schema";
+import { getRun } from "@/lib/simulation/engine";
 
 export const maxDuration = 60;
 
@@ -30,6 +31,9 @@ export async function POST(request: Request, ctx: RouteContext<"/api/simulations
     const analysis = await getAnalysisForSimulation(supabase, id);
     if (!analysis || analysis.status !== "confirmed") {
       throw new ApiError(409, "conflict", "Confirm the business idea analysis before selecting a population.");
+    }
+    if (await getRun(supabase, id)) {
+      throw new ApiError(409, "conflict", "The simulation has started, so its population can no longer change.");
     }
     const selection = await runPopulationSelection(supabase, {
       simulationId: id,
