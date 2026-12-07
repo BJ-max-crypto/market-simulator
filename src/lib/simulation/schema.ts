@@ -124,6 +124,19 @@ export function buildCustomerResponseSchema(idea: IdeaSnapshot) {
 
 export type CustomerResponse = z.infer<ReturnType<typeof buildCustomerResponseSchema>>;
 
+/** The customer profile exactly as the model saw it when the response was generated. */
+export type CustomerSnapshot = {
+  id: string;
+  population_id: string;
+  display_name: string;
+  age: number;
+  gender: string;
+  city: string;
+  region: string;
+  country: string;
+  occupation: string;
+} & Record<string, unknown>;
+
 /** A stored response, as returned by the API. */
 export type SimulationResponseRecord = CustomerResponse & {
   id: string;
@@ -134,12 +147,57 @@ export type SimulationResponseRecord = CustomerResponse & {
   segment_key: string;
   intent: string;
   is_synthetic: true;
+  /** The complete structured response, including customer_id and simulation_id. */
+  response: CustomerResponse & { customer_id: string; simulation_id: string; is_synthetic: true };
+  customer_snapshot: CustomerSnapshot;
   model: string;
   prompt_version: string;
+  usage: { input_tokens: number; output_tokens: number; calls: number } | null;
   attempts: number;
   created_at: string;
-  profile?: { display_name: string; age: number; gender: string; city: string; region: string; country: string; occupation: string } | null;
 };
+
+export type ProcessingStatus = "pending" | "processing" | "completed" | "failed";
+
+/** One selected customer's processing state, from the simulation_customer_results view. */
+export type CustomerResult = {
+  simulation_id: string;
+  run_id: string;
+  customer_id: string;
+  population_id: string;
+  segment_key: string;
+  intent: string;
+  position: number;
+  processing_status: ProcessingStatus;
+  attempts: number;
+  last_error: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  updated_at: string;
+  response_id: string | null;
+  response_created_at: string | null;
+  model: string | null;
+  prompt_version: string | null;
+};
+
+const uuid = z.uuid();
+const page = { limit: z.coerce.number().int().min(1).max(200).default(50), offset: z.coerce.number().int().min(0).default(0) };
+
+export const PageQuerySchema = z.object(page);
+export const isUuid = (value: string) => uuid.safeParse(value).success;
+
+export const ResponseQuerySchema = z
+  .object({ simulationId: uuid.optional(), customerId: uuid.optional(), populationId: uuid.optional(), ...page })
+  .refine((q) => q.simulationId || q.customerId || q.populationId, {
+    message: "Filter by at least one of simulationId, customerId or populationId.",
+    path: ["simulationId"],
+  });
+export type ResponseQuery = z.infer<typeof ResponseQuerySchema>;
+
+export const CustomerResultQuerySchema = z.object({
+  status: z.enum(["pending", "processing", "completed", "failed"]).optional(),
+  ...page,
+});
 
 export type RunStatus = "running" | "paused" | "completed";
 

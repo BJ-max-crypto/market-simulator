@@ -164,7 +164,7 @@ function List({ items, empty }: { items: string[]; empty: string }) {
 export function ResponseCard({ response, idea }: { response: SimulationResponseRecord; idea: IdeaSnapshot }) {
   const sentiment = SENTIMENT_COPY[response.overall_reaction.sentiment];
   const questions = new Map(idea.researchQuestions.map((q) => [q.id, q.question]));
-  const p = response.profile;
+  const p = response.customer_snapshot;
   return (
     <li data-testid="response-row">
       <details className="group">

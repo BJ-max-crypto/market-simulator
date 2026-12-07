@@ -16,10 +16,10 @@ import {
   type CustomerResponse,
   type IdeaSnapshot,
   type RunProgress,
-  type SimulationResponseRecord,
   type SimulationRun,
 } from "./schema";
-import { summarizeResponses, type SimulationSummary, type SummaryRow } from "./summary";
+import { getResponseFacts } from "./responses";
+import { summarizeResponses, type SimulationSummary } from "./summary";
 
 /** How long a worker owns claimed customers before another worker may reclaim them. */
 export const LEASE_SECONDS = 180;
@@ -260,22 +260,6 @@ export async function processNextBatch(supabase: SupabaseClient, run: Simulation
   return result;
 }
 
-export async function getResponses(
-  supabase: SupabaseClient,
-  runId: string,
-  { offset = 0, limit = 50 }: { offset?: number; limit?: number } = {},
-): Promise<SimulationResponseRecord[]> {
-  const { data, error } = await supabase
-    .from("simulation_responses")
-    .select("*,profile:customer_profiles(display_name,age,gender,city,region,country,occupation)")
-    .eq("run_id", runId)
-    .order("created_at", { ascending: false })
-    .order("customer_id")
-    .range(offset, offset + limit - 1);
-  if (error) throw databaseError(error, "load simulated responses");
-  return (data ?? []) as unknown as SimulationResponseRecord[];
-}
-
 export async function getFailedItems(supabase: SupabaseClient, runId: string) {
   const { data, error } = await supabase
     .from("simulation_run_items")
@@ -292,28 +276,7 @@ export async function getSimulationSummary(
   supabase: SupabaseClient,
   run: SimulationRun,
 ): Promise<SimulationSummary> {
-  const rows: SummaryRow[] = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await supabase
-      .from("simulation_responses")
-      .select("segment_key,intent,product_interest,purchase_likelihood,overall_reaction->>sentiment,price_reaction->>reaction")
-      .eq("run_id", run.id)
-      .order("customer_id")
-      .range(from, from + 999);
-    if (error) throw databaseError(error, "summarize responses");
-    for (const row of data ?? []) {
-      const r = row as unknown as Record<string, unknown>;
-      rows.push({
-        segment_key: r.segment_key as string,
-        intent: r.intent as string,
-        product_interest: r.product_interest as number,
-        purchase_likelihood: r.purchase_likelihood as number,
-        sentiment: r.sentiment as SummaryRow["sentiment"],
-        price_reaction: r.reaction as SummaryRow["price_reaction"],
-      });
-    }
-    if (!data || data.length < 1000) break;
-  }
+  const rows = await getResponseFacts(supabase, run.simulation_id);
   const selection = await getSelection(supabase, run.simulation_id);
   const labels = new Map((selection?.criteria.segments ?? []).map((s) => [s.key, s.label]));
   return summarizeResponses(rows, labels);

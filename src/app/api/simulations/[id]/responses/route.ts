@@ -1,17 +1,15 @@
-import { errorResponse, requireUser } from "@/lib/api";
-import { getRun, getResponses } from "@/lib/simulation/engine";
-import { SYNTHETIC_NOTICE } from "@/lib/simulation/schema";
+import { ApiError, errorResponse, parseQuery, requireUser } from "@/lib/api";
+import { listResponses } from "@/lib/simulation/responses";
+import { isUuid, PageQuerySchema, SYNTHETIC_NOTICE } from "@/lib/simulation/schema";
 
 export async function GET(request: Request, ctx: RouteContext<"/api/simulations/[id]/responses">) {
   try {
     const { supabase } = await requireUser();
     const { id } = await ctx.params;
-    const url = new URL(request.url);
-    const offset = Math.max(0, Number(url.searchParams.get("offset") ?? 0) || 0);
-    const limit = Math.min(200, Math.max(1, Number(url.searchParams.get("limit") ?? 50) || 50));
-    const run = await getRun(supabase, id);
-    const responses = run ? await getResponses(supabase, run.id, { offset, limit }) : [];
-    return Response.json({ responses, synthetic: true, notice: SYNTHETIC_NOTICE });
+    if (!isUuid(id)) throw new ApiError(404, "not_found", "Simulation not found.");
+    const { limit, offset } = parseQuery(request, PageQuerySchema);
+    const { responses, total } = await listResponses(supabase, { simulationId: id, limit, offset });
+    return Response.json({ responses, total, limit, offset, synthetic: true, notice: SYNTHETIC_NOTICE });
   } catch (error) {
     return errorResponse(error);
   }

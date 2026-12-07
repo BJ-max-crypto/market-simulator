@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import type { BusinessIdeaAnalysis } from "@/lib/analysis/schema";
 import { buildCustomerPrompt, buildSystemBlocks, renderCustomerProfile } from "./prompt";
-import { buildCustomerResponseSchema, buildIdeaSnapshot, type CustomerResponse } from "./schema";
+import { buildCustomerResponseSchema, buildIdeaSnapshot, CustomerResultQuerySchema, ResponseQuerySchema, type CustomerResponse } from "./schema";
 import { summarizeResponses } from "./summary";
 
 const analysis: BusinessIdeaAnalysis = {
@@ -161,5 +161,30 @@ describe("summary", () => {
       ["Busy parents", 2, 70, 55],
       ["Skeptics", 1, 10, 0],
     ]);
+  });
+});
+
+describe("response queries", () => {
+  const id = "0c7d7736-58eb-4d73-b4cd-9d5468b5dc82";
+
+  it("requires at least one of simulation, customer or population", () => {
+    expect(ResponseQuerySchema.safeParse({}).success).toBe(false);
+    expect(ResponseQuerySchema.safeParse({ limit: "10" }).success).toBe(false);
+    for (const key of ["simulationId", "customerId", "populationId"]) {
+      expect(ResponseQuerySchema.safeParse({ [key]: id }).success).toBe(true);
+    }
+  });
+
+  it("coerces paging from query strings and bounds it", () => {
+    expect(ResponseQuerySchema.parse({ customerId: id })).toEqual({ customerId: id, limit: 50, offset: 0 });
+    expect(ResponseQuerySchema.parse({ customerId: id, limit: "200", offset: "40" })).toMatchObject({ limit: 200, offset: 40 });
+    expect(ResponseQuerySchema.safeParse({ customerId: id, limit: "201" }).success).toBe(false);
+    expect(ResponseQuerySchema.safeParse({ customerId: id, offset: "-1" }).success).toBe(false);
+  });
+
+  it("rejects malformed IDs and unknown statuses", () => {
+    expect(ResponseQuerySchema.safeParse({ simulationId: "abc" }).success).toBe(false);
+    expect(CustomerResultQuerySchema.safeParse({ status: "failed" }).success).toBe(true);
+    expect(CustomerResultQuerySchema.safeParse({ status: "done" }).success).toBe(false);
   });
 });
