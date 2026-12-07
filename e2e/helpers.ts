@@ -23,7 +23,7 @@ export async function mockRequestCount(): Promise<number> {
 
 /** Runs SQL against the local Supabase Postgres and returns rows as tab-separated strings. */
 export function sql(query: string): string[][] {
-  const out = execFileSync("docker", ["exec", DB_CONTAINER, "psql", "-U", "postgres", "-tA", "-F", "\t", "-c", query], {
+  const out = execFileSync("docker", ["exec", DB_CONTAINER, "psql", "-U", "postgres", "-qtA", "-F", "\t", "-c", query], {
     encoding: "utf8",
   });
   return out

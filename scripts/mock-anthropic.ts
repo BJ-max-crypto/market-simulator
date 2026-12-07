@@ -4,7 +4,12 @@
  * ANTHROPIC_BASE_URL=http://127.0.0.1:4010 and run `npm run mock:anthropic`.
  *
  * Control endpoints:
- *   POST /__mock/scenario {"mode": "ok" | "error_500" | "rate_limit" | "auth_error" | "invalid_output"}
+ *   POST /__mock/scenario {
+ *     "mode": "ok" | "error_500" | "rate_limit" | "auth_error" | "invalid_output",
+ *     "failFor": { "names": ["Customer Name"], "kind": "error" | "invalid" },  // customer simulation only
+ *     "flakyEvery": 4,     // every 4th customer call returns invalid output once
+ *     "delayMs": 400       // latency per call
+ *   }
  *   GET  /__mock/requests   recorded request summaries
  *   POST /__mock/reset
  *
@@ -18,7 +23,11 @@ type Mode = "ok" | "error_500" | "rate_limit" | "auth_error" | "invalid_output";
 
 const PORT = Number(process.env.MOCK_ANTHROPIC_PORT ?? 4010);
 let mode: Mode = "ok";
-const requests: { tool: string | null; apiKeyPresent: boolean; mode: Mode; at: string }[] = [];
+let failFor: { names: string[]; kind: "error" | "invalid" } | null = null;
+let flakyEvery = 0;
+let delayMs = 400;
+let customerCalls = 0;
+const requests: { tool: string | null; apiKeyPresent: boolean; mode: Mode; customer: string | null; at: string }[] = [];
 
 function send(res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) {
   res.writeHead(status, { "content-type": "application/json", ...headers });
@@ -142,17 +151,111 @@ function populationPlan() {
   };
 }
 
+function profileField(prompt: string, key: string): string | null {
+  const match = prompt.match(new RegExp(`^- ${key}: (.*)$`, "m"));
+  return match?.[1]?.trim() ?? null;
+}
+
+function hash(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return (h >>> 0) / 2 ** 32;
+}
+
+const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
+
+/** A plausible reaction derived from the profile, so results vary by customer like a real model's would. */
+function customerResponse(prompt: string, system: string, schema: Record<string, unknown> | undefined) {
+  const name = profileField(prompt, "display name") ?? "Customer";
+  const age = Number(profileField(prompt, "age") ?? 40);
+  const interests = (profileField(prompt, "interests") ?? "").split(", ");
+  const tech = profileField(prompt, "tech adoption") ?? "early_majority";
+  const priceSensitivity = profileField(prompt, "price sensitivity") ?? "medium";
+  const hasChildren = profileField(prompt, "has children") === "yes";
+  const relevant = interests.filter((i) => ["cooking", "nutrition", "parenting", "wellness", "fitness", "sustainability"].includes(i));
+  const priced = !system.includes("No price has been set");
+
+  let interest = 25 + relevant.length * 14 + (hasChildren ? 12 : 0) + (hash(name) - 0.5) * 24;
+  interest += { innovator: 15, early_adopter: 10, early_majority: 0, late_majority: -12, laggard: -22 }[tech] ?? 0;
+  if (age >= 65) interest -= 10;
+  if (priceSensitivity === "high") interest -= 8;
+  const productInterest = clamp(interest);
+  const likelihood = clamp(productInterest * 0.65 - (priceSensitivity === "high" ? 12 : 0) - (priced ? 0 : 5));
+  const sentiment =
+    productInterest >= 75 ? "very_positive" : productInterest >= 55 ? "positive" : productInterest >= 35 ? "neutral" : productInterest >= 15 ? "negative" : "very_negative";
+
+  type Props = Record<string, { items?: { properties?: Record<string, { enum?: string[] }> } }>;
+  const props = (schema?.properties ?? {}) as Props;
+  const features = props.feature_preferences?.items?.properties?.feature?.enum ?? [];
+  const questionIds = props.research_answers?.items?.properties?.question_id?.enum ?? [];
+
+  const objections = [
+    ...(priceSensitivity === "high" ? ["I watch every dollar and this feels like an extra subscription."] : []),
+    ...(tech === "laggard" || tech === "late_majority" ? ["I'm not comfortable relying on an app for this."] : []),
+    ...(relevant.length === 0 ? ["This isn't really a problem I have."] : []),
+  ];
+
+  return {
+    product_interest: productInterest,
+    purchase_likelihood: likelihood,
+    perceived_value: {
+      rating: productInterest >= 70 ? "high" : productInterest >= 45 ? "moderate" : productInterest >= 20 ? "low" : "very_low",
+      explanation: relevant.length ? `It fits my interest in ${relevant.join(" and ")}.` : "It doesn't match how I live day to day.",
+    },
+    price_reaction: priced
+      ? {
+          reaction: priceSensitivity === "high" ? "too_expensive" : priceSensitivity === "medium" ? "expensive_but_considering" : "fair",
+          willingness_to_pay: likelihood > 20 ? (priceSensitivity === "high" ? "Maybe $3 a month" : "Around $7 a month") : null,
+          explanation: `With ${priceSensitivity} price sensitivity, the price is ${priceSensitivity === "low" ? "easy to justify" : "something I'd think hard about"}.`,
+        }
+      : {
+          reaction: "no_price_given",
+          willingness_to_pay: likelihood > 20 ? "A few dollars a month at most" : null,
+          explanation: "No price was mentioned, so I'd need to know the cost first.",
+        },
+    primary_motivation: relevant.length ? `Saving time on ${relevant[0]}-related planning.` : "Little motivation; it solves a problem I don't have.",
+    main_objections: objections.length ? objections : ["I'd want to try it before paying."],
+    perceived_problems: relevant.length ? ["Deciding what to make for dinner during a busy week."] : [],
+    feature_preferences: features.map((feature, i) => ({
+      feature,
+      preference: productInterest >= 60 ? (i === 0 ? "must_have" : "nice_to_have") : productInterest >= 30 ? "indifferent" : "not_wanted",
+      comment: null,
+    })),
+    overall_reaction: {
+      sentiment,
+      quote:
+        productInterest >= 55
+          ? "Honestly, this sounds like it would make my week easier."
+          : productInterest >= 35
+            ? "It's a nice idea, but I'm not sure I'd stick with it."
+            : "Not for me. I don't see myself using this.",
+    },
+    reasoning: `${name} is ${age}, ${tech.replace("_", " ")} with technology, has ${priceSensitivity} price sensitivity, ${hasChildren ? "has children" : "has no children"}, and ${relevant.length ? `is interested in ${relevant.join(", ")}` : "has no related interests"}.`,
+    research_answers: questionIds.map((question_id) => ({
+      question_id,
+      answer: productInterest >= 50 ? "Yes, I could see myself doing that." : "Probably not; it's not a priority for me.",
+    })),
+  };
+}
+
 const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", `http://${req.headers.host}`);
 
   if (url.pathname === "/__mock/scenario" && req.method === "POST") {
     const body = JSON.parse((await readBody(req)) || "{}");
     mode = body.mode ?? "ok";
-    return send(res, 200, { mode });
+    failFor = body.failFor ?? null;
+    flakyEvery = body.flakyEvery ?? 0;
+    delayMs = body.delayMs ?? 400;
+    return send(res, 200, { mode, failFor, flakyEvery, delayMs });
   }
   if (url.pathname === "/__mock/requests") return send(res, 200, { requests });
   if (url.pathname === "/__mock/reset" && req.method === "POST") {
     mode = "ok";
+    failFor = null;
+    flakyEvery = 0;
+    delayMs = 400;
+    customerCalls = 0;
     requests.length = 0;
     return send(res, 200, { ok: true });
   }
@@ -163,7 +266,10 @@ const server = createServer(async (req, res) => {
 
   const body = JSON.parse(await readBody(req));
   const toolName: string | null = body.tool_choice?.name ?? body.tools?.[0]?.name ?? null;
-  requests.push({ tool: toolName, apiKeyPresent: !!req.headers["x-api-key"], mode, at: new Date().toISOString() });
+  const firstUser = body.messages?.find((m: { role: string }) => m.role === "user");
+  const prompt = typeof firstUser?.content === "string" ? firstUser.content : "";
+  const customer = toolName === "record_customer_response" ? profileField(prompt, "display name") : null;
+  requests.push({ tool: toolName, apiKeyPresent: !!req.headers["x-api-key"], mode, customer, at: new Date().toISOString() });
 
   if (mode === "auth_error") {
     return send(res, 401, { type: "error", error: { type: "authentication_error", message: "invalid x-api-key" } });
@@ -175,10 +281,21 @@ const server = createServer(async (req, res) => {
     return send(res, 500, { type: "error", error: { type: "api_error", message: "Internal server error" } });
   }
 
-  const firstUser = body.messages?.find((m: { role: string }) => m.role === "user");
-  const prompt = typeof firstUser?.content === "string" ? firstUser.content : "";
   let input: unknown;
-  if (mode === "invalid_output") {
+  if (toolName === "record_customer_response") {
+    await new Promise((r) => setTimeout(r, delayMs));
+    customerCalls += 1;
+    if (customer && failFor?.names.includes(customer) && failFor.kind === "error") {
+      return send(res, 500, { type: "error", error: { type: "api_error", message: "Internal server error" } });
+    }
+    const system = Array.isArray(body.system) ? body.system.map((b: { text: string }) => b.text).join("\n") : String(body.system ?? "");
+    const response = customerResponse(prompt, system, body.tools?.[0]?.input_schema);
+    const invalid =
+      mode === "invalid_output" ||
+      (customer && failFor?.names.includes(customer) && failFor.kind === "invalid") ||
+      (flakyEvery > 0 && customerCalls % flakyEvery === 0 && body.messages.length === 1);
+    input = invalid ? { ...response, product_interest: 150, research_answers: [] } : response;
+  } else if (mode === "invalid_output") {
     input = { productDescription: 42, segments: "not-a-list" };
   } else if (toolName === "record_business_idea_analysis") {
     input = analysisFor(prompt);
@@ -188,7 +305,7 @@ const server = createServer(async (req, res) => {
     input = {};
   }
 
-  await new Promise((r) => setTimeout(r, 400));
+  if (toolName !== "record_customer_response") await new Promise((r) => setTimeout(r, 400));
   send(res, 200, {
     id: `msg_mock_${Date.now()}`,
     type: "message",
