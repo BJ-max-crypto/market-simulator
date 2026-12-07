@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Badge, Button, Card, CardHeader, Field, Input, Spinner } from "@/components/ui";
+import { Alert, Badge, Button, ButtonLink, Card, CardHeader, Field, Input, Spinner } from "@/components/ui";
 import { apiFetch, ClientApiError } from "@/lib/client-api";
 import type { CustomerAttributeCatalog } from "@/lib/customers/types";
 import { hasRequiredMix, nonTargetShare } from "@/lib/population/criteria";
@@ -60,12 +60,15 @@ export function PopulationSelector({
   initialSelection,
   initialMembers,
   analysisUpdatedAt,
+  locked,
 }: {
   simulationId: string;
   catalog: CustomerAttributeCatalog;
   initialSelection: SelectionRecord | null;
   initialMembers: SelectionMemberView[];
   analysisUpdatedAt: string;
+  /** True once a simulation run exists; the population can no longer change. */
+  locked: boolean;
 }) {
   const router = useRouter();
   const [selection, setSelection] = useState(initialSelection);
@@ -178,7 +181,7 @@ export function PopulationSelector({
   }, [criteria, selection, size, seed]);
   const reportByKey = new Map(selection?.report.segments.map((r) => [r.key, r]) ?? []);
   const analysisChanged = !!selection && new Date(analysisUpdatedAt) > new Date(selection.updated_at);
-  const busy = phase !== "idle";
+  const busy = phase !== "idle" || locked;
 
   function updateSegment(index: number, segment: Segment) {
     setCriteria((c) => c && { ...c, segments: c.segments.map((s, i) => (i === index ? segment : s)) });
@@ -265,7 +268,16 @@ export function PopulationSelector({
 
   return (
     <div className="space-y-5">
-      {analysisChanged && (
+      {locked && (
+        <Alert
+          tone="info"
+          title="Population locked"
+          action={<ButtonLink href={`/simulations/${simulationId}/simulation`}>View simulation</ButtonLink>}
+        >
+          The simulation has started with these customers, so the selection can no longer change.
+        </Alert>
+      )}
+      {analysisChanged && !locked && (
         <Alert tone="warning" title="The analysis changed after this selection">
           Re-plan the segments to reflect your latest edits, or keep the current selection.
         </Alert>
@@ -525,16 +537,20 @@ export function PopulationSelector({
                 )}
               </div>
               <div className="flex gap-2">
-                <Button variant="secondary" loading={phase === "verifying"} disabled={busy || dirty} onClick={verify}>
+                <Button variant="secondary" loading={phase === "verifying"} disabled={phase !== "idle" || dirty} onClick={verify}>
                   Verify reproducibility
                 </Button>
-                <Button
-                  loading={phase === "confirming"}
-                  disabled={busy || dirty || selection.status === "confirmed" || selection.selected_count === 0}
-                  onClick={confirm}
-                >
-                  {selection.status === "confirmed" ? "Population confirmed" : "Confirm population"}
-                </Button>
+                {selection.status === "confirmed" && !dirty ? (
+                  <ButtonLink href={`/simulations/${simulationId}/simulation`}>Continue to simulation</ButtonLink>
+                ) : (
+                  <Button
+                    loading={phase === "confirming"}
+                    disabled={busy || dirty || selection.selected_count === 0}
+                    onClick={confirm}
+                  >
+                    Confirm population
+                  </Button>
+                )}
               </div>
             </div>
           </Card>

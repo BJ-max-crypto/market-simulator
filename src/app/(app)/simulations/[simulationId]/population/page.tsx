@@ -8,6 +8,7 @@ import { currentAnalysis } from "@/lib/analysis/schema";
 import { getCustomerAttributeCatalog } from "@/lib/customers/retrieval";
 import { getAnalysisForSimulation, getProject, getSimulation } from "@/lib/data";
 import { getSelection, getSelectionMembers } from "@/lib/population/engine";
+import { getRun } from "@/lib/simulation/engine";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { PopulationSelector } from "./population-selector";
 
@@ -18,11 +19,12 @@ async function PopulationContent({ params }: { params: Promise<{ simulationId: s
     if (e instanceof ApiError && e.status === 404) notFound();
     throw e;
   });
-  const [project, analysis, selection, catalog] = await Promise.all([
+  const [project, analysis, selection, catalog, run] = await Promise.all([
     getProject(supabase, simulation.project_id),
     getAnalysisForSimulation(supabase, simulationId),
     getSelection(supabase, simulationId),
     getCustomerAttributeCatalog(supabase),
+    getRun(supabase, simulationId),
   ]);
   const members = selection ? await getSelectionMembers(supabase, selection.id, { limit: 50 }) : [];
   const idea = analysis ? currentAnalysis(analysis) : null;
@@ -65,6 +67,7 @@ async function PopulationContent({ params }: { params: Promise<{ simulationId: s
           initialSelection={selection}
           initialMembers={members}
           analysisUpdatedAt={analysis.updated_at}
+          locked={!!run}
         />
       )}
     </div>
