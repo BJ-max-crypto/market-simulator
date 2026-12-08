@@ -188,8 +188,9 @@ test.describe("customer simulation", () => {
        from public.simulation_run_items where run_id = '${state.runId}'`,
     );
     expect(items).toEqual([String(POPULATION_SIZE - 1), "1", "0", "3", "t"]);
-    // Three attempts, each a call plus one corrective retry; rate-limited batches did not use up attempts.
-    expect(await customerCalls(state.failingCustomer!.name)).toBe(6);
+    // Three counted attempts, each a call plus one corrective retry. An attempt cut short by the rate limit is
+    // handed back, so a call made before the limit hit can add to this without using up an attempt.
+    expect(await customerCalls(state.failingCustomer!.name)).toBeGreaterThanOrEqual(6);
     expect(sqlValue(`select status from public.simulations where id = '${state.simulationId}'`)).toBe("simulation_completed");
   });
 
@@ -250,15 +251,10 @@ test.describe("customer simulation", () => {
 
   test("prevents duplicate responses and locks the population once simulated", async ({ page }) => {
     const sid = state.simulationId;
-    const [existing] = sql(
-      `select run_id, customer_id, population_id, segment_key, intent from public.simulation_responses where simulation_id = '${sid}' limit 1`,
-    );
     const duplicate = sqlError(
-      `insert into public.simulation_responses (run_id, simulation_id, customer_id, population_id, segment_key, intent,
-         product_interest, purchase_likelihood, perceived_value, price_reaction, primary_motivation, overall_reaction,
-         reasoning, model, prompt_version, attempts, user_id)
-       values ('${existing[0]}', '${sid}', '${existing[1]}', '${existing[2]}', '${existing[3]}', '${existing[4]}',
-         50, 50, '{}', '{}', 'x', '{}', 'x', 'm', 'v', 1, (select user_id from public.simulations where id = '${sid}'))`,
+      `insert into public.simulation_responses
+       select (jsonb_populate_record(null::public.simulation_responses, to_jsonb(r) || jsonb_build_object('id', gen_random_uuid()))).*
+       from public.simulation_responses r where simulation_id = '${sid}' limit 1`,
     );
     expect(duplicate).toMatch(/duplicate key value violates unique constraint "simulation_responses_simulation_id_customer_id_key"/);
     expect(sqlError(`update public.simulation_responses set is_synthetic = false where simulation_id = '${sid}'`)).toMatch(

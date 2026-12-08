@@ -5,6 +5,7 @@ Test a business idea against a panel of synthetic customers.
 1. **Business idea analyzer.** Describe an idea. Claude turns it into a structured research specification covering product, target market, problem and solution, pricing, features, competitors, research questions and assumptions. You then review and edit it. Anything you didn't provide stays unknown instead of being guessed.
 2. **Population selection.** From the confirmed analysis, the engine picks existing customer profiles from Supabase across several segments. These include likely buyers, adjacent customers, skeptics and a general-population baseline. It shows the demographic breakdown, and you can adjust the selection before confirming it. Selections are seeded and stored with their criteria, so they can be reproduced exactly.
 3. **Customer simulation.** Each selected customer evaluates the idea individually. One Claude call per customer receives that customer's complete profile and the frozen idea, and returns a schema-validated JSON response: interest and purchase likelihood (0–100), perceived value, price reaction, motivation, objections, problems, feature preferences, an overall reaction, reasoning, and an answer to every research question. Customers are processed in batches through a database work queue, so a run can be paused, survives a closed tab or a crashed worker, and can retry failed customers. Every response is stored as synthetic (`is_synthetic`, enforced by the database) and labelled as a simulation in the API and UI. It is not real customer research.
+4. **Response storage.** Each response is stored once per customer and simulation in `simulation_responses`. A row holds the complete structured response, the customer profile exactly as the model saw it, the model, the prompt version, and timestamps. Responses can be retrieved by simulation, customer or population. Row-level security limits every read to the owner's simulations, and responses are written only by the server-side save function. Flat views prepare the data for statistical aggregation.
 
 Stack: Next.js 16 (App Router, Cache Components), Supabase (Postgres, Auth, RLS), the Anthropic SDK, Zod and Tailwind.
 
@@ -68,7 +69,8 @@ They cover:
 - automatic resume, recovery of customers held by a crashed worker, and waiting out rate limits without using up attempts;
 - a customer that fails all 3 attempts, then succeeds when retried;
 - one synthetic response per selected customer, scores within range, customer profiles unchanged, and duplicate responses rejected by the database;
-- the population locking once a simulation has started.
+- the population locking once a simulation has started;
+- response storage: the complete response, model, prompt version, timestamps and status; retrieval by simulation, customer and population; a second user and anonymous callers denied at both the API and the database; concurrent and repeated saves producing one row; malformed responses rejected; profiles unchanged.
 
 ## How it fits together
 
@@ -84,3 +86,28 @@ They cover:
 The database enforces no duplicate customers within a simulation (`unique (simulation_id, customer_id)`). Each member keeps its permanent `customer_id` and `population_id`, enforced by a composite foreign key to `customer_profiles`.
 
 A simulation run copies the confirmed population into `simulation_run_items`, a work queue. Each batch claims customers with a time-limited lease (`FOR UPDATE SKIP LOCKED`), so several workers never process the same customer. If a worker disappears, its customers are reclaimed when the lease expires. `simulation_responses` allows one row per customer and simulation, and responses can't be updated. Rate limits and configuration errors hand customers back without using up an attempt. Other failures use one of 3 attempts.
+
+### Response storage and retrieval
+
+| What | Where |
+| --- | --- |
+| Complete structured response | `simulation_responses.response` (jsonb). It includes `customer_id` and `simulation_id`, which the server assigns. The typed columns (`product_interest`, `price_reaction`, …) are copies, and check constraints keep them equal to the JSON. |
+| Profile the model saw | `simulation_responses.customer_snapshot`. `customer_profiles` is read-only for every app user. |
+| Model and prompt version | `simulation_responses.model`, `prompt_version` |
+| Timestamps and processing status | `simulation_responses.created_at`; `simulation_run_items.status`, `attempts`, `started_at`, `finished_at`, `last_error`; both combined in the `simulation_customer_results` view |
+| One response per customer per simulation | `unique (simulation_id, customer_id)`. Saving again, or saving with a stale lease, writes nothing. |
+
+Retrieval goes through the signed-in user's session, so results only ever include their own simulations:
+
+- `GET /api/responses?simulationId=&customerId=&populationId=&limit=&offset=`: any combination of filters, at least one required, up to 200 per page.
+- `GET /api/simulations/:id/responses?limit=&offset=`
+- `GET /api/simulations/:id/results?status=pending|processing|completed|failed`: every selected customer's processing status, with its response ID once completed.
+
+Authorization:
+- `simulation_responses` has a select policy for the owner and no write grants for `anon` or `authenticated`.
+- Responses are written only by `record_simulation_response`. It is `SECURITY DEFINER`, checks that the caller owns the run and holds the customer's lease, and builds the profile snapshot itself.
+
+For aggregation, these `security_invoker` views respect the same row-level security:
+- `simulation_response_facts`: one typed row per response, with scores, categories and the customer's demographics at simulation time;
+- `simulation_response_features`: one row per feature preference;
+- `simulation_response_answers`: one row per research answer, with the question text from the run's frozen idea.

@@ -7,8 +7,9 @@ import { ApiError } from "@/lib/api";
 import { currentAnalysis } from "@/lib/analysis/schema";
 import { getAnalysisForSimulation, getProject, getSimulation } from "@/lib/data";
 import { getSelection } from "@/lib/population/engine";
-import { getFailedItems, getResponses, getRun, getRunProgress, getSimulationSummary } from "@/lib/simulation/engine";
-import { buildIdeaSnapshot } from "@/lib/simulation/schema";
+import { getFailedItems, getRun, getRunProgress, getSimulationSummary } from "@/lib/simulation/engine";
+import { listResponses } from "@/lib/simulation/responses";
+import { buildIdeaSnapshot, type SimulationResponseRecord } from "@/lib/simulation/schema";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { SimulationRunner, type RunState } from "./simulation-runner";
 
@@ -27,16 +28,16 @@ async function SimulationContent({ params }: { params: Promise<{ simulationId: s
   ]);
 
   let initial: RunState = { run: null };
-  let responses: Awaited<ReturnType<typeof getResponses>> = [];
+  let responses: SimulationResponseRecord[] = [];
   if (run) {
     const [progress, summary, failed, firstPage] = await Promise.all([
       getRunProgress(supabase, run.id),
       getSimulationSummary(supabase, run),
       getFailedItems(supabase, run.id),
-      getResponses(supabase, run.id, { limit: 25 }),
+      listResponses(supabase, { simulationId, limit: 25 }),
     ]);
     initial = { run, progress, summary, failed };
-    responses = firstPage;
+    responses = firstPage.responses;
   }
   const idea = run?.idea_snapshot ?? (analysis ? buildIdeaSnapshot(currentAnalysis(analysis)) : null);
   const ready = selection?.status === "confirmed" && analysis?.status === "confirmed";

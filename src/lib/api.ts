@@ -55,7 +55,16 @@ export async function parseJson<T extends z.ZodType>(request: Request, schema: T
   } catch {
     throw new ApiError(400, "invalid_request", "Request body must be valid JSON.");
   }
-  const result = schema.safeParse(body);
+  return validate(body, schema);
+}
+
+/** Validates URL query parameters. Repeated parameters keep their last value. */
+export function parseQuery<T extends z.ZodType>(request: Request, schema: T): z.infer<T> {
+  return validate(Object.fromEntries(new URL(request.url).searchParams), schema);
+}
+
+function validate<T extends z.ZodType>(value: unknown, schema: T): z.infer<T> {
+  const result = schema.safeParse(value);
   if (!result.success) {
     throw new ApiError(400, "invalid_request", "Some fields are invalid.", {
       fieldErrors: result.error.issues.map((issue) => ({
