@@ -8,14 +8,14 @@ export function cx(...classes: (string | false | null | undefined)[]) {
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 
 const buttonStyles: Record<ButtonVariant, string> = {
-  primary: "bg-zinc-900 text-white hover:bg-zinc-800 disabled:bg-zinc-400",
-  secondary: "border border-border bg-surface text-foreground hover:bg-zinc-50 disabled:text-zinc-400",
-  ghost: "text-muted hover:bg-zinc-100 hover:text-foreground disabled:text-zinc-300",
+  primary: "bg-foreground text-white shadow-sm hover:bg-black disabled:bg-zinc-300",
+  secondary: "border border-black/10 bg-white/80 text-foreground shadow-xs hover:bg-white disabled:text-zinc-400",
+  ghost: "text-muted hover:bg-black/5 hover:text-foreground disabled:text-zinc-300",
   danger: "text-red-600 hover:bg-red-50 disabled:text-red-300",
 };
 
 const buttonBase =
-  "inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed";
+  "inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed";
 
 export function Button({
   variant = "primary",
@@ -55,7 +55,7 @@ export function Spinner({ className }: { className?: string }) {
 }
 
 const fieldBase =
-  "w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-zinc-400 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:bg-zinc-50";
+  "w-full rounded-xl border border-black/10 bg-white/80 px-3.5 py-2.5 text-sm text-foreground placeholder:text-zinc-400 transition-shadow focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/15 disabled:bg-zinc-50";
 
 export function Input({ className, invalid, ...props }: ComponentProps<"input"> & { invalid?: boolean }) {
   return (
@@ -117,7 +117,7 @@ export function Field({
 }
 
 export function Card({ className, ...props }: ComponentProps<"section">) {
-  return <section className={cx("rounded-xl border border-border bg-surface", className)} {...props} />;
+  return <section className={cx("glass rounded-2xl", className)} {...props} />;
 }
 
 export function CardHeader({
@@ -130,9 +130,9 @@ export function CardHeader({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
+    <div className="flex items-start justify-between gap-4 border-b border-border px-6 py-4">
       <div>
-        <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+        <h2 className="text-[15px] font-semibold text-foreground">{title}</h2>
         {description && <p className="mt-0.5 text-xs text-muted">{description}</p>}
       </div>
       {action}
@@ -143,8 +143,8 @@ export function CardHeader({
 type BadgeTone = "neutral" | "accent" | "success" | "warning" | "danger";
 
 const badgeTones: Record<BadgeTone, string> = {
-  neutral: "bg-zinc-100 text-zinc-700",
-  accent: "bg-accent-soft text-indigo-700",
+  neutral: "bg-black/5 text-zinc-700",
+  accent: "bg-accent-soft text-[#0058b0]",
   success: "bg-emerald-50 text-emerald-700",
   warning: "bg-amber-50 text-amber-800",
   danger: "bg-red-50 text-red-700",
@@ -153,7 +153,7 @@ const badgeTones: Record<BadgeTone, string> = {
 export function Badge({ tone = "neutral", className, ...props }: ComponentProps<"span"> & { tone?: BadgeTone }) {
   return (
     <span
-      className={cx("inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium", badgeTones[tone], className)}
+      className={cx("inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium", badgeTones[tone], className)}
       {...props}
     />
   );
@@ -173,11 +173,11 @@ export function Alert({
   const tones = {
     danger: "border-red-200 bg-red-50 text-red-800",
     warning: "border-amber-200 bg-amber-50 text-amber-900",
-    info: "border-indigo-100 bg-accent-soft text-indigo-900",
+    info: "border-blue-100 bg-accent-soft text-[#003e7e]",
     success: "border-emerald-200 bg-emerald-50 text-emerald-900",
   };
   return (
-    <div role={tone === "danger" ? "alert" : "status"} className={cx("flex items-start justify-between gap-4 rounded-lg border px-4 py-3 text-sm", tones[tone])}>
+    <div role={tone === "danger" ? "alert" : "status"} className={cx("flex flex-wrap items-start justify-between gap-4 rounded-2xl border px-4 py-3 text-sm sm:flex-nowrap", tones[tone])}>
       <div className="space-y-0.5">
         {title && <p className="font-medium">{title}</p>}
         {children && <div className="leading-relaxed opacity-90">{children}</div>}
@@ -202,16 +202,16 @@ export function PageHeader({
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="space-y-1">
         {eyebrow && <div className="text-xs font-medium text-muted">{eyebrow}</div>}
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
-        {description && <p className="max-w-2xl text-sm text-muted">{description}</p>}
+        <h1 className="text-[28px] leading-tight font-semibold tracking-tight text-foreground sm:text-[32px]">{title}</h1>
+        {description && <p className="max-w-2xl text-[15px] leading-relaxed text-muted">{description}</p>}
       </div>
-      {actions && <div className="flex items-center gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cx("animate-pulse rounded-lg bg-zinc-100", className)} />;
+  return <div className={cx("animate-pulse rounded-2xl bg-black/5", className)} />;
 }
 
 export function PageSkeleton() {
@@ -220,6 +220,32 @@ export function PageSkeleton() {
       <Skeleton className="h-8 w-64" />
       <Skeleton className="h-40 w-full" />
       <Skeleton className="h-40 w-full" />
+    </div>
+  );
+}
+
+export function StatCard({
+  label,
+  value,
+  detail,
+  className,
+  ...props
+}: { label: ReactNode; value: ReactNode; detail?: ReactNode } & Omit<ComponentProps<"div">, "children">) {
+  return (
+    <div className={cx("glass rounded-2xl px-5 py-4", className)} {...props}>
+      <p className="text-xs font-medium text-muted">{label}</p>
+      <p className="mt-1 text-[28px] leading-tight font-semibold tracking-tight tabular-nums">{value}</p>
+      {detail && <p className="mt-0.5 text-xs text-muted">{detail}</p>}
+    </div>
+  );
+}
+
+export function EmptyState({ title, description, action }: { title: ReactNode; description?: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="glass flex flex-col items-center gap-3 rounded-2xl px-6 py-14 text-center">
+      <p className="text-[15px] font-semibold">{title}</p>
+      {description && <p className="max-w-md text-sm text-muted">{description}</p>}
+      {action}
     </div>
   );
 }

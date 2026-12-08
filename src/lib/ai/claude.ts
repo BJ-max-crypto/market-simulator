@@ -9,6 +9,20 @@ export function getClaudeModel(): string {
   return process.env.ANTHROPIC_MODEL || DEFAULT_MODEL;
 }
 
+/** What the settings page may show about the AI configuration. Never includes the key itself. */
+export function getClaudeConfigStatus() {
+  const baseUrl = process.env.ANTHROPIC_BASE_URL;
+  let endpoint: string | null = null;
+  if (baseUrl) {
+    try {
+      endpoint = new URL(baseUrl).host;
+    } catch {
+      endpoint = "invalid URL";
+    }
+  }
+  return { configured: !!process.env.ANTHROPIC_API_KEY, model: getClaudeModel(), customEndpoint: endpoint };
+}
+
 function getClient(): Anthropic {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {

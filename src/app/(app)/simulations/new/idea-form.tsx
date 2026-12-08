@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Alert, Button, Card, Field, Input, Textarea } from "@/components/ui";
 import { IdeaInputSchema } from "@/lib/analysis/schema";
 import { apiFetch, ClientApiError } from "@/lib/client-api";
@@ -9,19 +9,30 @@ import { apiFetch, ClientApiError } from "@/lib/client-api";
 type FormState = {
   productName: string;
   description: string;
+  problem: string;
   targetCustomer: string;
   proposedPricing: string;
   additionalContext: string;
 };
 
-const EMPTY: FormState = { productName: "", description: "", targetCustomer: "", proposedPricing: "", additionalContext: "" };
+const EMPTY: FormState = { productName: "", description: "", problem: "", targetCustomer: "", proposedPricing: "", additionalContext: "" };
 
-export function IdeaForm({ projectId }: { projectId: string }) {
+const REQUIRED: { key: keyof FormState; message: string }[] = [
+  { key: "productName", message: "Give your idea a name." },
+  { key: "problem", message: "Describe the problem it solves." },
+  { key: "targetCustomer", message: "Describe who it's for." },
+  { key: "proposedPricing", message: "Enter a proposed price, e.g. $9.99/month." },
+];
+
+export function IdeaForm({ projectId }: { projectId?: string }) {
   const router = useRouter();
   const [form, setForm] = useState<FormState>(EMPTY);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<{ title: string; message: string } | null>(null);
   const [loading, setLoading] = useState(false);
+  // One key per form: a double click or a retry after a lost response can't create a second simulation.
+  const submissionKey = useRef<string | null>(null);
+  const inFlight = useRef(false);
 
   const set = (key: keyof FormState) => (e: { target: { value: string } }) => {
     setForm((f) => ({ ...f, [key]: e.target.value }));
@@ -36,23 +47,31 @@ export function IdeaForm({ projectId }: { projectId: string }) {
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
+    if (inFlight.current) return;
     setError(null);
+    const errors: Record<string, string> = {};
     const parsed = IdeaInputSchema.safeParse(form);
     if (!parsed.success) {
-      const errors: Record<string, string> = {};
       for (const issue of parsed.error.issues) errors[String(issue.path[0])] ??= issue.message;
+    }
+    for (const { key, message } of REQUIRED) if (!form[key].trim()) errors[key] ??= message;
+    if (Object.keys(errors).length) {
       setFieldErrors(errors);
+      document.getElementById(Object.keys(errors)[0])?.focus();
       return;
     }
     setFieldErrors({});
     setLoading(true);
+    inFlight.current = true;
+    submissionKey.current ??= crypto.randomUUID();
     try {
       const { simulationId } = await apiFetch<{ simulationId: string }>("/api/analyses", {
         method: "POST",
-        json: { projectId, input: form },
+        json: { projectId, submissionKey: submissionKey.current, input: form },
       });
       router.push(`/simulations/${simulationId}/analysis`);
     } catch (e) {
+      inFlight.current = false;
       setLoading(false);
       if (e instanceof ClientApiError) {
         const fe = e.fieldErrors();
@@ -72,16 +91,27 @@ export function IdeaForm({ projectId }: { projectId: string }) {
 
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-6">
-      <Card className="space-y-5 p-6">
+      <Card className="space-y-6 p-6 sm:p-8">
+        <Field label="Business name" htmlFor="productName" error={fieldErrors.productName}>
+          <Input
+            id="productName"
+            value={form.productName}
+            onChange={set("productName")}
+            disabled={loading}
+            maxLength={120}
+            invalid={!!fieldErrors.productName}
+            placeholder="e.g. FridgeChef"
+          />
+        </Field>
         <Field
-          label="Business idea"
+          label="Business description"
           htmlFor="description"
           error={fieldErrors.description}
-          hint={`What it is, who it helps, and how. ${descriptionLength}/5000`}
+          hint={`What it is and how it works. ${descriptionLength}/5000`}
         >
           <Textarea
             id="description"
-            rows={6}
+            rows={5}
             invalid={!!fieldErrors.description}
             placeholder="e.g. A mobile app that plans a week of healthy dinners from what's already in your fridge, then orders only the missing ingredients."
             value={form.description}
@@ -89,19 +119,33 @@ export function IdeaForm({ projectId }: { projectId: string }) {
             disabled={loading}
           />
         </Field>
-        <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Product name" htmlFor="productName" optional error={fieldErrors.productName}>
-            <Input id="productName" value={form.productName} onChange={set("productName")} disabled={loading} maxLength={120} />
+        <Field label="Problem being solved" htmlFor="problem" error={fieldErrors.problem}>
+          <Textarea
+            id="problem"
+            rows={3}
+            invalid={!!fieldErrors.problem}
+            placeholder="e.g. Deciding what to cook every night takes time, and half the groceries go to waste."
+            value={form.problem}
+            onChange={set("problem")}
+            disabled={loading}
+          />
+        </Field>
+        <div className="grid gap-6 sm:grid-cols-[1.4fr_1fr]">
+          <Field label="Target customer" htmlFor="targetCustomer" error={fieldErrors.targetCustomer}>
+            <Textarea
+              id="targetCustomer"
+              rows={2}
+              invalid={!!fieldErrors.targetCustomer}
+              placeholder="e.g. Busy parents in US suburbs who cook most nights"
+              value={form.targetCustomer}
+              onChange={set("targetCustomer")}
+              disabled={loading}
+            />
           </Field>
-          <Field
-            label="Proposed pricing"
-            htmlFor="proposedPricing"
-            optional
-            error={fieldErrors.proposedPricing}
-            hint="Left blank, pricing is marked unknown."
-          >
+          <Field label="Proposed price" htmlFor="proposedPricing" error={fieldErrors.proposedPricing}>
             <Input
               id="proposedPricing"
+              invalid={!!fieldErrors.proposedPricing}
               placeholder="e.g. $9.99/month"
               value={form.proposedPricing}
               onChange={set("proposedPricing")}
@@ -109,27 +153,11 @@ export function IdeaForm({ projectId }: { projectId: string }) {
             />
           </Field>
         </div>
-        <Field
-          label="Target customer"
-          htmlFor="targetCustomer"
-          optional
-          error={fieldErrors.targetCustomer}
-          hint="Left blank, any target market is labelled as inferred."
-        >
-          <Textarea
-            id="targetCustomer"
-            rows={2}
-            placeholder="e.g. Busy parents in US suburbs who cook most nights"
-            value={form.targetCustomer}
-            onChange={set("targetCustomer")}
-            disabled={loading}
-          />
-        </Field>
         <Field label="Additional context" htmlFor="additionalContext" optional error={fieldErrors.additionalContext}>
           <Textarea
             id="additionalContext"
             rows={3}
-            placeholder="Stage, traction, constraints, anything else that matters"
+            placeholder="Stage, traction, competitors you know about, constraints"
             value={form.additionalContext}
             onChange={set("additionalContext")}
             disabled={loading}
@@ -143,8 +171,12 @@ export function IdeaForm({ projectId }: { projectId: string }) {
         </Alert>
       )}
 
-      <div className="flex items-center justify-end gap-3">
-        {loading && <p className="text-sm text-muted">Analyzing your idea. This usually takes 15–40 seconds.</p>}
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        {loading && (
+          <p className="text-sm text-muted" role="status">
+            Claude is analyzing your idea. This usually takes 15–40 seconds.
+          </p>
+        )}
         <Button type="submit" loading={loading}>
           {loading ? "Analyzing" : "Analyze idea"}
         </Button>

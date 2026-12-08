@@ -6,7 +6,7 @@ import { PageHeader, PageSkeleton } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { getProject } from "@/lib/data";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { IdeaForm } from "./idea-form";
+import { IdeaForm } from "@/app/(app)/simulations/new/idea-form";
 
 async function NewIdea({ params }: { params: Promise<{ projectId: string }> }) {
   const { projectId } = await params;

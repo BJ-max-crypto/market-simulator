@@ -35,7 +35,7 @@ export function LoginForm() {
       return;
     }
     const next = searchParams.get("next");
-    router.replace(next && next.startsWith("/") && !next.startsWith("//") ? next : "/projects");
+    router.replace(next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard");
     router.refresh();
   }
 

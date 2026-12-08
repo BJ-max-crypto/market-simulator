@@ -1,0 +1,99 @@
+import Link from "next/link";
+import { Suspense } from "react";
+import { SignOutButton } from "@/components/sign-out-button";
+import { Badge, Card, CardHeader, PageHeader, PageSkeleton } from "@/components/ui";
+import { getClaudeConfigStatus } from "@/lib/ai/claude";
+import { getCustomerAttributeCatalog } from "@/lib/customers/retrieval";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-3.5 text-sm">
+      <dt className="text-muted">{label}</dt>
+      <dd className="text-right font-medium">{children}</dd>
+    </div>
+  );
+}
+
+async function SettingsContent() {
+  const supabase = await createSupabaseServerClient();
+  const [
+    {
+      data: { user },
+    },
+    catalog,
+  ] = await Promise.all([supabase.auth.getUser(), getCustomerAttributeCatalog(supabase)]);
+  const ai = getClaudeConfigStatus();
+  const supabaseHost = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).host;
+
+  return (
+    <div className="space-y-8">
+      <PageHeader eyebrow="Settings" title="Settings" description="Your account, connected services and customer data." />
+
+      <Card>
+        <CardHeader title="Account" action={<SignOutButton />} />
+        <dl className="divide-y divide-border">
+          <Row label="Email">{user?.email}</Row>
+          <Row label="Member since">{user ? new Date(user.created_at).toLocaleDateString("en-US", { dateStyle: "medium" }) : "—"}</Row>
+          <Row label="Projects">
+            <Link href="/projects" className="text-accent hover:underline">
+              Manage projects
+            </Link>
+          </Row>
+        </dl>
+      </Card>
+
+      <Card>
+        <CardHeader title="Services" description="Configured with server environment variables. Keys are never sent to the browser." />
+        <dl className="divide-y divide-border" data-testid="service-status">
+          <Row label="Claude API">
+            {ai.configured ? <Badge tone="success">Configured</Badge> : <Badge tone="danger">ANTHROPIC_API_KEY missing</Badge>}
+          </Row>
+          <Row label="Model">
+            <code className="font-mono text-xs">{ai.model}</code>
+          </Row>
+          {ai.customEndpoint && (
+            <Row label="API endpoint">
+              <span className="text-amber-700">Custom: {ai.customEndpoint}</span>
+            </Row>
+          )}
+          <Row label="Supabase">{supabaseHost}</Row>
+        </dl>
+      </Card>
+
+      <Card>
+        <CardHeader
+          title="Customer populations"
+          description="Read from your database. Simulations sample these profiles and never modify them."
+        />
+        <ul className="divide-y divide-border" data-testid="population-list">
+          {catalog.populations.map((p) => (
+            <li key={p.id} className="flex items-center justify-between px-6 py-3.5 text-sm">
+              <span>
+                <span className="font-medium">{p.name}</span> <span className="text-xs text-muted">{p.slug}</span>
+              </span>
+              <span className="tabular-nums">{p.customer_count.toLocaleString()} customers</span>
+            </li>
+          ))}
+          <li className="flex items-center justify-between px-6 py-3.5 text-sm font-semibold">
+            <span>Total</span>
+            <span className="tabular-nums">{catalog.total_customers.toLocaleString()} customers</span>
+          </li>
+        </ul>
+      </Card>
+
+      <p className="text-xs leading-relaxed text-muted">
+        All responses and reports are AI-generated simulations based on synthetic customer profiles. They are not real customer
+        interviews and do not prove market demand.
+      </p>
+    </div>
+  );
+}
+
+export default function SettingsPage() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <SettingsContent />
+    </Suspense>
+  );
+}
