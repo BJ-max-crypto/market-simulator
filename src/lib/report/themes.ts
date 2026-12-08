@@ -112,7 +112,8 @@ export function countThemes(
   const objections = tally(
     objectionDefs,
     (a) => a.objections,
-    (r) => r.main_objections[0] ?? null,
+    // With several objections we can't tell which one matched the theme, so only single-objection answers are quoted.
+    (r) => (r.main_objections.length === 1 ? r.main_objections[0] : null),
   );
   return {
     motivations,

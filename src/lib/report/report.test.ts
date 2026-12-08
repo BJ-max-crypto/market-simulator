@@ -164,6 +164,9 @@ describe("themes", () => {
       ["O2", 1],
     ]);
     expect(themes.objections[0].bySegment).toEqual({ skeptic: 2 });
+    // Only answers with a single objection are quoted, so the quote belongs to the theme.
+    expect(themes.objections[0].examples).toEqual(["Too pricey"]);
+    expect(themes.objections[1].examples).toEqual([]);
     expect(themes.unclassifiedMotivations).toBe(2);
     expect(themes.respondentsWithoutObjections).toBe(2);
   });
