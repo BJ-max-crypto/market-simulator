@@ -84,6 +84,13 @@ export function PopulationSelector({
   const [verification, setVerification] = useState<Verification | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const started = useRef(false);
+  const singlePopulation = catalog.populations.length === 1 ? catalog.populations[0].id : null;
+  const [scope, setScope] = useState<string | null>(initialSelection?.criteria.populationIds?.[0] ?? singlePopulation);
+  const scopeIds = scope ? [scope] : null;
+  const [choosing, setChoosing] = useState(!initialSelection && catalog.populations.length > 1);
+  const available = scope
+    ? (catalog.populations.find((p) => p.id === scope)?.customer_count ?? 0)
+    : catalog.total_customers;
 
   async function runSelection(next: { criteria: SelectionCriteria; size: number; seed: string }) {
     setPhase("selecting");
@@ -92,7 +99,7 @@ export function PopulationSelector({
     try {
       const result = await apiFetch<{ selection: SelectionRecord; members: SelectionMemberView[] }>(
         `/api/simulations/${simulationId}/population`,
-        { method: "POST", json: next },
+        { method: "POST", json: { ...next, criteria: { ...next.criteria, populationIds: scopeIds } } },
       );
       setSelection(result.selection);
       setMembers(result.members);
@@ -129,7 +136,8 @@ export function PopulationSelector({
   }
 
   useEffect(() => {
-    if (!initialSelection && !started.current) {
+    // With one population there is nothing to choose, so selection starts right away.
+    if (!initialSelection && !started.current && catalog.populations.length <= 1) {
       started.current = true;
       void planAndSelect();
     }
@@ -137,7 +145,8 @@ export function PopulationSelector({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const filtersKey = JSON.stringify(criteria?.segments.map((s) => s.filter) ?? []);
+  const scopedFilter = (filter: Segment["filter"]) => (scopeIds ? { ...filter, populationIds: scopeIds } : filter);
+  const filtersKey = JSON.stringify(criteria?.segments.map((s) => scopedFilter(s.filter)) ?? []);
   useEffect(() => {
     if (!criteria) return;
     const controller = new AbortController();
@@ -145,13 +154,13 @@ export function PopulationSelector({
       try {
         const res = await apiFetch<{ counts: number[] }>("/api/customers/count", {
           method: "POST",
-          json: { filters: criteria.segments.map((s) => s.filter) },
+          json: { filters: criteria.segments.map((s) => scopedFilter(s.filter)) },
           signal: controller.signal,
         });
         setCounts((prev) => {
           const next = { ...prev };
           criteria.segments.forEach((s, i) => {
-            next[JSON.stringify(s.filter)] = res.counts[i];
+            next[JSON.stringify(scopedFilter(s.filter))] = res.counts[i];
           });
           return next;
         });
@@ -173,12 +182,14 @@ export function PopulationSelector({
   const labelsValid = criteria?.segments.every((s) => s.label.trim() && s.rationale.trim()) ?? true;
   const dirty = useMemo(() => {
     if (!selection || !criteria) return !!criteria;
+    const withoutScope = (c: SelectionCriteria) => JSON.stringify({ ...c, populationIds: undefined });
     return (
-      JSON.stringify(criteria) !== JSON.stringify(selection.criteria) ||
+      withoutScope(criteria) !== withoutScope(selection.criteria) ||
+      scope !== (selection.criteria.populationIds?.[0] ?? null) ||
       size !== selection.requested_size ||
       seed !== selection.seed
     );
-  }, [criteria, selection, size, seed]);
+  }, [criteria, selection, size, seed, scope]);
   const reportByKey = new Map(selection?.report.segments.map((r) => [r.key, r]) ?? []);
   const analysisChanged = !!selection && new Date(analysisUpdatedAt) > new Date(selection.updated_at);
   const busy = phase !== "idle" || locked;
@@ -229,6 +240,51 @@ export function PopulationSelector({
     } finally {
       setLoadingMore(false);
     }
+  }
+
+  if (!criteria && choosing) {
+    return (
+      <Card className="space-y-5 p-6">
+        <div>
+          <h2 className="text-base font-semibold">Choose a customer population</h2>
+          <p className="mt-1 text-sm text-muted">
+            Customers are drawn from the existing profiles in your database. Profiles are never created or changed.
+          </p>
+        </div>
+        <PopulationPicker catalog={catalog} value={scope} onChange={setScope} />
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <Field label="Sample size" htmlFor="population-size" hint={`${available.toLocaleString()} customers available`}>
+            <div className="flex flex-wrap gap-2">
+              {SIZE_PRESETS.map((p) => (
+                <Button
+                  key={p}
+                  type="button"
+                  variant={size === p ? "primary" : "secondary"}
+                  className="px-3 py-1.5 text-xs"
+                  disabled={p > available}
+                  onClick={() => {
+                    setSize(p);
+                    setSizeText(String(p));
+                  }}
+                >
+                  {p}
+                </Button>
+              ))}
+            </div>
+          </Field>
+          <Button
+            onClick={() => {
+              started.current = true;
+              setChoosing(false);
+              void planAndSelect();
+            }}
+            disabled={available === 0}
+          >
+            Select customers
+          </Button>
+        </div>
+      </Card>
+    );
   }
 
   if (!criteria) {
@@ -349,12 +405,30 @@ export function PopulationSelector({
             </Button>
           }
         />
+        <div className="border-b border-border px-5 py-4">
+          <Field label="Customer population" htmlFor="population-scope">
+            <select
+              id="population-scope"
+              className="w-full max-w-md rounded-xl border border-border bg-white/80 px-3 py-2 text-sm shadow-xs outline-none focus:border-accent focus:ring-2 focus:ring-accent/15 disabled:opacity-60"
+              value={scope ?? ""}
+              disabled={busy}
+              onChange={(e) => setScope(e.target.value || null)}
+            >
+              <option value="">All populations ({catalog.total_customers.toLocaleString()} customers)</option>
+              {catalog.populations.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} ({p.customer_count.toLocaleString()} customers)
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
         <div className="grid gap-5 border-b border-border px-5 py-4 sm:grid-cols-[1fr_1fr]">
           <Field
             label="Population size"
             htmlFor="population-size"
             error={sizeValid ? null : `Choose between ${MIN_POPULATION_SIZE} and ${MAX_POPULATION_SIZE} customers.`}
-            hint={`${catalog.total_customers.toLocaleString()} customers available`}
+            hint={`${available.toLocaleString()} customers available`}
           >
             <div className="flex flex-wrap items-center gap-2">
               <Input
@@ -402,7 +476,7 @@ export function PopulationSelector({
               segment={segment}
               index={index}
               catalog={catalog}
-              matchCount={counts[JSON.stringify(segment.filter)] ?? null}
+              matchCount={counts[JSON.stringify(scopedFilter(segment.filter))] ?? null}
               sharePercent={sharePercent(segment)}
               onChange={(s) => updateSegment(index, s)}
               onRemove={() => setCriteria({ ...criteria, segments: criteria.segments.filter((_, i) => i !== index) })}
@@ -556,6 +630,46 @@ export function PopulationSelector({
           </Card>
         </>
       )}
+    </div>
+  );
+}
+
+function PopulationPicker({
+  catalog,
+  value,
+  onChange,
+}: {
+  catalog: CustomerAttributeCatalog;
+  value: string | null;
+  onChange: (id: string | null) => void;
+}) {
+  const options = [
+    { id: null, name: "All populations", count: catalog.total_customers, note: "A mix across every population" },
+    ...catalog.populations.map((p) => ({ id: p.id, name: p.name, count: p.customer_count, note: p.slug })),
+  ];
+  return (
+    <div role="radiogroup" aria-label="Customer population" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {options.map((o) => {
+        const selected = value === o.id;
+        return (
+          <button
+            key={o.id ?? "all"}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            onClick={() => onChange(o.id)}
+            className={`rounded-2xl border px-4 py-3 text-left transition ${
+              selected
+                ? "border-accent bg-accent/5 ring-2 ring-accent/20"
+                : "border-border bg-white/70 hover:border-zinc-300 hover:bg-white"
+            }`}
+          >
+            <span className="block text-sm font-medium">{o.name}</span>
+            <span className="mt-1 block text-2xl font-semibold tabular-nums">{o.count.toLocaleString()}</span>
+            <span className="block text-xs text-muted">customers · {o.note}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }

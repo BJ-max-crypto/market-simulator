@@ -3,7 +3,7 @@ import { generateStructured } from "@/lib/ai/claude";
 import { enforceProvidedInformation } from "./guard";
 import { BusinessIdeaAnalysisSchema, type BusinessIdeaAnalysis, type IdeaInput } from "./schema";
 
-export const ANALYZER_PROMPT_VERSION = "idea-analyzer-v1";
+export const ANALYZER_PROMPT_VERSION = "idea-analyzer-v2";
 
 const SYSTEM_PROMPT = `You are a market research analyst. You convert a founder's business idea into a structured research specification that a customer simulation will use.
 
@@ -14,7 +14,10 @@ Rules:
 - Product name: null unless the founder gave one or named the product in their text.
 - Competitors: include only well-known, real products or clear categories of alternatives that are reasonably identifiable. Leave the list empty if you are not confident.
 - Use null for any field you cannot determine, and add it to missingInformation.
-- Assumptions: list the beliefs the idea depends on that must be validated, including anything you inferred.
+- Product category: the kind of product (app, service, physical product, marketplace, SaaS...). Null if unclear.
+- Customer problem: use the founder's stated problem if given.
+- Assumptions: list the beliefs the idea depends on that must be validated, including anything you inferred. Include pricing assumptions with category "pricing".
+- Weaknesses: list concrete potential weaknesses of the idea as described (demand, pricing, competition, execution). Reason from the idea; never cite statistics or studies.
 - Research questions: write specific, answerable questions a simulated customer panel could respond to.
 - Be concise and neutral. Do not praise or judge the idea.`;
 
@@ -25,6 +28,7 @@ function buildPrompt(input: IdeaInput): string {
     "Analyze this business idea and call the record_business_idea_analysis tool.",
     field("product_name", input.productName),
     field("idea_description", input.description),
+    field("problem", input.problem),
     field("target_customer", input.targetCustomer),
     field("proposed_pricing", input.proposedPricing),
     field("additional_context", input.additionalContext),

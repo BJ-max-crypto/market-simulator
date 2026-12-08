@@ -9,6 +9,7 @@ const analysis: BusinessIdeaAnalysis = {
   productName: "FridgeChef",
   productDescription: "Plans dinners from what's in your fridge.",
   industry: "Food technology",
+  productCategory: "Mobile app",
   targetMarket: { summary: "Busy parents", basis: "stated", segments: [] },
   customerProblem: "Deciding what to cook.",
   proposedSolution: "An app.",
@@ -25,6 +26,7 @@ const analysis: BusinessIdeaAnalysis = {
     { question: "What would you pay?", category: "pricing" },
   ],
   assumptions: [],
+  weaknesses: [],
   missingInformation: [],
 };
 

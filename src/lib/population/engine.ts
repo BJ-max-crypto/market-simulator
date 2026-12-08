@@ -77,6 +77,9 @@ async function computeSelection(
   }
 
   const catalog = await getCustomerAttributeCatalog(supabase);
+  const knownPopulations = new Set(catalog.populations.map((p) => p.id));
+  const scope = criteria.populationIds?.length ? criteria.populationIds.filter((id) => knownPopulations.has(id)) : null;
+  if (scope && !scope.length) throw new ApiError(400, "invalid_request", "The selected customer population doesn't exist.");
   const warnings: string[] = [];
   const segments = normalizeShares(
     criteria.segments.map((segment) => ({
@@ -84,17 +87,18 @@ async function computeSelection(
       filter: sanitizeFilter(segment.filter, catalog, segment.label, warnings),
     })),
   );
-  const cleanCriteria: SelectionCriteria = { segments, notes: criteria.notes ?? null };
+  const cleanCriteria: SelectionCriteria = { segments, notes: criteria.notes ?? null, populationIds: scope };
 
   const [fingerprint, pools] = await Promise.all([
     getCustomerPoolFingerprint(supabase),
-    Promise.all(segments.map((s) => retrieveMatchingCustomerRefs(supabase, s.filter))),
+    // A chosen population applies to every segment without changing the saved segment filters.
+    Promise.all(segments.map((s) => retrieveMatchingCustomerRefs(supabase, scope ? { ...s.filter, populationIds: scope } : s.filter))),
   ]);
   const candidatesBySegment = new Map(segments.map((s, i) => [s.key, pools[i]]));
 
   let result = selectMembers({ segments, size, seed, candidatesBySegment, backfillPool: null });
   if (result.members.length < size) {
-    const everyone: CustomerRef[] = await retrieveMatchingCustomerRefs(supabase, {});
+    const everyone: CustomerRef[] = await retrieveMatchingCustomerRefs(supabase, scope ? { populationIds: scope } : {});
     result = selectMembers({ segments, size, seed, candidatesBySegment, backfillPool: everyone });
   }
   result.report.warnings.unshift(...warnings);
