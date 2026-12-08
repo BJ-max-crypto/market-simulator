@@ -1,9 +1,31 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { missingSupabaseConfig } from "@/lib/env";
 
 const PUBLIC_PATHS = ["/login"];
 
 export async function proxy(request: NextRequest) {
+  const missing = missingSupabaseConfig();
+  if (missing.length > 0) {
+    const { pathname } = request.nextUrl;
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json(
+        {
+          error: {
+            code: "not_configured",
+            message: `The database is not configured. Set ${missing.join(" and ")} and redeploy.`,
+          },
+        },
+        { status: 503 },
+      );
+    }
+    if (pathname === "/setup") return NextResponse.next({ request });
+    const url = request.nextUrl.clone();
+    url.pathname = "/setup";
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(
