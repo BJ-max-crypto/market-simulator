@@ -64,7 +64,7 @@ test("setup: confirmed analysis and a confirmed population of 40 customers", asy
   await fillVisibly(page.getByLabel("Email"), EMAIL);
   await fillVisibly(page.getByLabel("Password"), PASSWORD);
   await clickVisibly(page.getByRole("button", { name: "Create account" }));
-  await expect(page).toHaveURL(/\/projects$/);
+  await expect(page).toHaveURL(/\/dashboard$/);
 
   const r = page.request;
   const { project } = await json<{ project: { id: string } }>(r, "post", "/api/projects", { name: "Simulation test" });

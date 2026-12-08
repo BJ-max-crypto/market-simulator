@@ -36,7 +36,7 @@ async function createUser(browser: Browser, label: "owner" | "other"): Promise<U
   await fillVisibly(page.getByLabel("Email"), email);
   await fillVisibly(page.getByLabel("Password"), PASSWORD);
   await clickVisibly(page.getByRole("button", { name: "Create account" }));
-  await expect(page).toHaveURL(/\/projects$/);
+  await expect(page).toHaveURL(/\/dashboard$/);
   await context.storageState({ path: authFile });
   await context.close();
 
