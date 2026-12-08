@@ -24,11 +24,12 @@ function getClient(): Anthropic {
 export type StructuredResult<T> = {
   data: T;
   model: string;
-  usage: { input_tokens: number; output_tokens: number };
+  usage: { input_tokens: number; output_tokens: number; cache_read_input_tokens: number; calls: number };
 };
 
 type StructuredRequest<T extends z.ZodType> = {
-  system: string;
+  /** Text blocks may carry `cache_control` so a shared prefix is cached across calls. */
+  system: string | Anthropic.TextBlockParam[];
   prompt: string;
   toolName: string;
   toolDescription: string;
@@ -56,7 +57,7 @@ export async function generateStructured<T extends z.ZodType>(
   };
 
   const messages: Anthropic.MessageParam[] = [{ role: "user", content: request.prompt }];
-  const usage = { input_tokens: 0, output_tokens: 0 };
+  const usage = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, calls: 0 };
 
   for (let attempt = 0; attempt < 2; attempt++) {
     let response: Anthropic.Message;
@@ -73,8 +74,10 @@ export async function generateStructured<T extends z.ZodType>(
       throw toApiError(error);
     }
 
+    usage.calls += 1;
     usage.input_tokens += response.usage?.input_tokens ?? 0;
     usage.output_tokens += response.usage?.output_tokens ?? 0;
+    usage.cache_read_input_tokens += response.usage?.cache_read_input_tokens ?? 0;
 
     const toolUse = response.content.find(
       (block): block is Anthropic.ToolUseBlock => block.type === "tool_use" && block.name === tool.name,

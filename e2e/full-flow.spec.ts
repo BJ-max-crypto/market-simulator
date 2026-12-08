@@ -342,7 +342,7 @@ test.describe("population selection", () => {
 
     await clickVisibly(page.getByRole("button", { name: "Confirm population" }));
     await expect(page.getByText("Confirmed · ready for simulation")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Population confirmed" })).toBeDisabled();
+    await expect(page.getByRole("link", { name: "Continue to simulation" })).toBeVisible();
 
     expect(sqlValue(`select status from public.population_selections where simulation_id = '${state.simulationId}'`)).toBe("confirmed");
     expect(sqlValue(`select status from public.simulations where id = '${state.simulationId}'`)).toBe("population_selected");

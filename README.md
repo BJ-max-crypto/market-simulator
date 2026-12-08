@@ -4,7 +4,7 @@ Test a business idea against a panel of synthetic customers.
 
 1. **Business idea analyzer.** Describe an idea. Claude turns it into a structured research specification covering product, target market, problem and solution, pricing, features, competitors, research questions and assumptions. You then review and edit it. Anything you didn't provide stays unknown instead of being guessed.
 2. **Population selection.** From the confirmed analysis, the engine picks existing customer profiles from Supabase across several segments. These include likely buyers, adjacent customers, skeptics and a general-population baseline. It shows the demographic breakdown, and you can adjust the selection before confirming it. Selections are seeded and stored with their criteria, so they can be reproduced exactly.
-3. Simulation (next).
+3. **Customer simulation.** Each selected customer evaluates the idea individually. One Claude call per customer receives that customer's complete profile and the frozen idea, and returns a schema-validated JSON response: interest and purchase likelihood (0–100), perceived value, price reaction, motivation, objections, problems, feature preferences, an overall reaction, reasoning, and an answer to every research question. Customers are processed in batches through a database work queue, so a run can be paused, survives a closed tab or a crashed worker, and can retry failed customers. Every response is stored as synthetic (`is_synthetic`, enforced by the database) and labelled as a simulation in the API and UI. It is not real customer research.
 
 Stack: Next.js 16 (App Router, Cache Components), Supabase (Postgres, Auth, RLS), the Anthropic SDK, Zod and Tailwind.
 
@@ -31,6 +31,7 @@ Keys live only in `.env.local`, which is git-ignored, or in your host's environm
 | `ANTHROPIC_API_KEY` | **Server only.** It is read in API routes (`src/lib/ai/claude.ts`) and never reaches the browser. |
 | `ANTHROPIC_MODEL` | Optional model override. The default is `claude-sonnet-5-5`. |
 | `ANTHROPIC_BASE_URL` | Optional. Set it to `http://127.0.0.1:4010` to use the local mock, described in the testing section. |
+| `SIMULATION_CONCURRENCY` | Optional. Claude calls in flight at once within a simulation batch, from 1 to 10. The default is 4. |
 
 ### Customer profiles
 
@@ -39,7 +40,7 @@ The selection engine only reads existing rows in `customer_profiles`; it never c
 ## Testing
 
 ```bash
-npm test                 # unit tests: analysis guard, sampler, quotas, breakdown, criteria
+npm test                 # unit tests: analysis guard, sampler, quotas, breakdown, criteria, simulation schema and prompt
 npm run typecheck && npm run lint
 ```
 
@@ -53,6 +54,8 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
+For customer simulation, `POST /__mock/scenario` also accepts `failFor: { names: ["Customer Name"], kind: "error" | "invalid" }` to fail specific customers, `flakyEvery: n` to make every nth call return invalid output once (the corrective retry then fixes it), and `delayMs` to slow responses down.
+
 They cover:
 - invalid input, and AI errors (500, 429, rejected key, invalid output), where nothing is saved;
 - missing information: the mock deliberately invents a name, a price and a target market, and the guard removes them;
@@ -60,7 +63,12 @@ They cover:
 - automatic population selection;
 - size and segment adjustment, and the non-target minimum;
 - duplicate prevention at the database level;
-- reproducibility verification and confirmation.
+- reproducibility verification and confirmation;
+- a batched simulation with extra concurrent workers, pausing and resuming, and closing the tab mid-run;
+- automatic resume, recovery of customers held by a crashed worker, and waiting out rate limits without using up attempts;
+- a customer that fails all 3 attempts, then succeeds when retried;
+- one synthetic response per selected customer, scores within range, customer profiles unchanged, and duplicate responses rejected by the database;
+- the population locking once a simulation has started.
 
 ## How it fits together
 
@@ -69,7 +77,10 @@ They cover:
 | `src/lib/analysis/` | Input and output schemas, the Claude prompt, the guard against invented information, and the handoff to customer retrieval |
 | `src/lib/customers/` | Customer filters and retrieval from Supabase |
 | `src/lib/population/` | Segment planning (Claude), seeded stratified sampling, the breakdown, and save/verify |
+| `src/lib/simulation/` | Idea snapshot, response schema, per-customer prompt, the batch engine, and result summaries |
 | `src/app/api/` | Authenticated route handlers. Claude is only called from here |
-| `supabase/migrations/` | Schema, RLS, the catalog function, and the atomic `save_population_selection` RPC |
+| `supabase/migrations/` | Schema, RLS, the catalog function, and the atomic `save_population_selection` RPC, and the simulation work queue RPCs |
 
 The database enforces no duplicate customers within a simulation (`unique (simulation_id, customer_id)`). Each member keeps its permanent `customer_id` and `population_id`, enforced by a composite foreign key to `customer_profiles`.
+
+A simulation run copies the confirmed population into `simulation_run_items`, a work queue. Each batch claims customers with a time-limited lease (`FOR UPDATE SKIP LOCKED`), so several workers never process the same customer. If a worker disappears, its customers are reclaimed when the lease expires. `simulation_responses` allows one row per customer and simulation, and responses can't be updated. Rate limits and configuration errors hand customers back without using up an attempt. Other failures use one of 3 attempts.

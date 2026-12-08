@@ -5,7 +5,9 @@ const LABELS: Record<SimulationStatus, { label: string; tone: "neutral" | "accen
   draft: { label: "Draft", tone: "neutral" },
   analysis_ready: { label: "Review analysis", tone: "warning" },
   analysis_confirmed: { label: "Select population", tone: "accent" },
-  population_selected: { label: "Population ready", tone: "success" },
+  population_selected: { label: "Ready to simulate", tone: "accent" },
+  simulating: { label: "Simulating", tone: "warning" },
+  simulation_completed: { label: "Simulation complete", tone: "success" },
 };
 
 export function SimulationStatusBadge({ status }: { status: SimulationStatus }) {
@@ -14,7 +16,14 @@ export function SimulationStatusBadge({ status }: { status: SimulationStatus }) 
 }
 
 export function nextHrefForSimulation(id: string, status: SimulationStatus) {
-  return status === "analysis_confirmed" || status === "population_selected"
-    ? `/simulations/${id}/population`
-    : `/simulations/${id}/analysis`;
+  switch (status) {
+    case "analysis_confirmed":
+      return `/simulations/${id}/population`;
+    case "population_selected":
+    case "simulating":
+    case "simulation_completed":
+      return `/simulations/${id}/simulation`;
+    default:
+      return `/simulations/${id}/analysis`;
+  }
 }

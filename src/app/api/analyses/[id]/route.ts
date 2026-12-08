@@ -35,7 +35,7 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/analyses/[
     if (body.confirm) simulationUpdate.status = "analysis_confirmed";
     if (Object.keys(simulationUpdate).length) {
       let query = supabase.from("simulations").update(simulationUpdate).eq("id", existing.simulation_id);
-      if (body.confirm) query = query.neq("status", "population_selected");
+      if (body.confirm) query = query.in("status", ["draft", "analysis_ready", "analysis_confirmed"]);
       const { error: simError } = await query;
       if (simError) throw databaseError(simError, "update the simulation");
     }
