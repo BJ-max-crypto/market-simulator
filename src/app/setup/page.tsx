@@ -64,8 +64,9 @@ export default function SetupPage() {
           <ol className="list-decimal space-y-1 pl-5 text-muted">
             <li>In Vercel, open the project&apos;s Settings → Environment Variables and add the values above.</li>
             <li>
-              Apply the database migrations to your Supabase project: <code>npx supabase link</code>, then{" "}
-              <code>npx supabase db push</code>.
+              Set up the database once: paste <code>supabase/production-setup.sql</code> from the repository into the
+              Supabase SQL editor and run it. It reads your customers from <code>public.populations</code> without
+              changing them.
             </li>
             <li>Redeploy. Supabase settings are built into the app, so a redeploy is needed after adding them.</li>
           </ol>
