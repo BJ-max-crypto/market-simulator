@@ -1527,6 +1527,24 @@ $$;
 revoke all on function public.requesting_user_id() from public, anon;
 grant execute on function public.requesting_user_id() to authenticated;
 
+-- Policies pin the column type. Drop them before user_id changes from uuid to text.
+drop policy if exists "Users manage their own projects" on public.projects;
+drop policy if exists "Users manage their own simulations" on public.simulations;
+drop policy if exists "Users manage their own analyses" on public.business_idea_analyses;
+drop policy if exists "Users manage their own population selections" on public.population_selections;
+drop policy if exists "Users manage members of their own selections" on public.population_selection_members;
+drop policy if exists "Users read their own simulation runs" on public.simulation_runs;
+drop policy if exists "Users create runs for their own simulations" on public.simulation_runs;
+drop policy if exists "Users update their own simulation runs" on public.simulation_runs;
+drop policy if exists "Users read their own run items" on public.simulation_run_items;
+drop policy if exists "Users create items for their own runs" on public.simulation_run_items;
+drop policy if exists "Users update their own run items" on public.simulation_run_items;
+drop policy if exists "Users read their own simulation responses" on public.simulation_responses;
+drop policy if exists "Users record responses for their own runs" on public.simulation_responses;
+drop policy if exists "Users read their own reports" on public.research_reports;
+drop policy if exists "Users create reports for their own simulations" on public.research_reports;
+drop policy if exists "Users update their own reports" on public.research_reports;
+
 do $$
 declare
   t text;
@@ -1543,23 +1561,6 @@ begin
   end loop;
 end;
 $$;
-
-drop policy "Users manage their own projects" on public.projects;
-drop policy "Users manage their own simulations" on public.simulations;
-drop policy "Users manage their own analyses" on public.business_idea_analyses;
-drop policy "Users manage their own population selections" on public.population_selections;
-drop policy "Users manage members of their own selections" on public.population_selection_members;
-drop policy "Users read their own simulation runs" on public.simulation_runs;
-drop policy "Users create runs for their own simulations" on public.simulation_runs;
-drop policy "Users update their own simulation runs" on public.simulation_runs;
-drop policy "Users read their own run items" on public.simulation_run_items;
-drop policy "Users create items for their own runs" on public.simulation_run_items;
-drop policy "Users update their own run items" on public.simulation_run_items;
-drop policy "Users read their own simulation responses" on public.simulation_responses;
-drop policy "Users record responses for their own runs" on public.simulation_responses;
-drop policy "Users read their own reports" on public.research_reports;
-drop policy "Users create reports for their own simulations" on public.research_reports;
-drop policy "Users update their own reports" on public.research_reports;
 
 create policy "Users manage their own projects"
   on public.projects for all to authenticated
