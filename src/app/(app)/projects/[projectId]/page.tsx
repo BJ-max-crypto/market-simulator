@@ -1,3 +1,4 @@
+import { requirePageSession } from "@/lib/session";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -60,7 +61,8 @@ async function ProjectDetail({ params }: { params: Promise<{ projectId: string }
   );
 }
 
-export default function ProjectPage({ params }: PageProps<"/projects/[projectId]">) {
+export default async function ProjectPage({ params }: PageProps<"/projects/[projectId]">) {
+  await requirePageSession();
   return (
     <Suspense fallback={<PageSkeleton />}>
       <ProjectDetail params={params} />

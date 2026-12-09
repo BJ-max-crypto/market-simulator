@@ -1,3 +1,4 @@
+import { requirePageSession } from "@/lib/session";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -73,7 +74,8 @@ async function PopulationContent({ params }: { params: Promise<{ simulationId: s
   );
 }
 
-export default function PopulationPage({ params }: PageProps<"/simulations/[simulationId]/population">) {
+export default async function PopulationPage({ params }: PageProps<"/simulations/[simulationId]/population">) {
+  await requirePageSession();
   return (
     <Suspense fallback={<PageSkeleton />}>
       <PopulationContent params={params} />

@@ -1,5 +1,11 @@
 import { Suspense } from "react";
-import { LoginForm } from "./login-form";
+import { isClerkConfigured } from "@/lib/env";
+import { LoginForm } from "../login-form";
+
+async function ClerkSignIn() {
+  const { SignIn } = await import("@clerk/nextjs");
+  return <SignIn routing="path" path="/login" signUpUrl="/sign-up" />;
+}
 
 export default function LoginPage() {
   return (
@@ -9,9 +15,15 @@ export default function LoginPage() {
           <p className="text-sm font-semibold tracking-tight">Market Simulator</p>
           <h1 className="text-xl font-semibold tracking-tight">Test ideas on synthetic customers</h1>
         </div>
-        <Suspense>
-          <LoginForm />
-        </Suspense>
+        {isClerkConfigured() ? (
+          <Suspense>
+            <ClerkSignIn />
+          </Suspense>
+        ) : (
+          <Suspense>
+            <LoginForm />
+          </Suspense>
+        )}
       </div>
     </main>
   );

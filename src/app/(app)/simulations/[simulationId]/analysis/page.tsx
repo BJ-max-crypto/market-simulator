@@ -1,3 +1,4 @@
+import { requirePageSession } from "@/lib/session";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -35,7 +36,8 @@ async function AnalysisContent({ params }: { params: Promise<{ simulationId: str
   );
 }
 
-export default function AnalysisPage({ params }: PageProps<"/simulations/[simulationId]/analysis">) {
+export default async function AnalysisPage({ params }: PageProps<"/simulations/[simulationId]/analysis">) {
+  await requirePageSession();
   return (
     <Suspense fallback={<PageSkeleton />}>
       <AnalysisContent params={params} />

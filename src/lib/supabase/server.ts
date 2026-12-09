@@ -2,7 +2,7 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { io } from "next/cache";
 import { cookies } from "next/headers";
-import { getSupabasePublicKey, getSupabaseUrl } from "@/lib/env";
+import { getSupabasePublicKey, getSupabaseUrl, isClerkConfigured } from "@/lib/env";
 
 export async function createSupabaseServerClient() {
   const cookieStore = await cookies();
@@ -10,6 +10,16 @@ export async function createSupabaseServerClient() {
   // Components rejects during prerendering; per-user data is request-time only.
   await io();
   return createServerClient(getSupabaseUrl(), getSupabasePublicKey(), {
+    // Clerk's session token is the Supabase credential. The auth namespace is
+    // unavailable on this client while this is set.
+    ...(isClerkConfigured()
+      ? {
+          accessToken: async () => {
+            const { auth } = await import("@clerk/nextjs/server");
+            return (await auth()).getToken();
+          },
+        }
+      : {}),
     cookies: {
       getAll() {
         return cookieStore.getAll();

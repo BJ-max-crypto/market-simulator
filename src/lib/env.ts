@@ -25,3 +25,8 @@ export function getSupabasePublicKey(): string {
   }
   return key;
 }
+
+/** Clerk replaces Supabase sign-in when both keys are present. */
+export function isClerkConfigured(): boolean {
+  return Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && process.env.CLERK_SECRET_KEY);
+}

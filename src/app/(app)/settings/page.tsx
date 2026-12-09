@@ -4,6 +4,7 @@ import { SignOutButton } from "@/components/sign-out-button";
 import { Badge, Card, CardHeader, PageHeader, PageSkeleton } from "@/components/ui";
 import { getClaudeConfigStatus } from "@/lib/ai/claude";
 import { getCustomerAttributeCatalog } from "@/lib/customers/retrieval";
+import { getSessionUser, requirePageSession } from "@/lib/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -17,12 +18,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 
 async function SettingsContent() {
   const supabase = await createSupabaseServerClient();
-  const [
-    {
-      data: { user },
-    },
-    catalog,
-  ] = await Promise.all([supabase.auth.getUser(), getCustomerAttributeCatalog(supabase)]);
+  const [user, catalog] = await Promise.all([getSessionUser(), getCustomerAttributeCatalog(supabase)]);
   const ai = getClaudeConfigStatus();
   const supabaseHost = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).host;
 
@@ -34,7 +30,9 @@ async function SettingsContent() {
         <CardHeader title="Account" action={<SignOutButton />} />
         <dl className="divide-y divide-border">
           <Row label="Email">{user?.email}</Row>
-          <Row label="Member since">{user ? new Date(user.created_at).toLocaleDateString("en-US", { dateStyle: "medium" }) : "—"}</Row>
+          <Row label="Member since">
+            {user?.createdAt ? new Date(user.createdAt).toLocaleDateString("en-US", { dateStyle: "medium" }) : "—"}
+          </Row>
           <Row label="Projects">
             <Link href="/projects" className="text-accent hover:underline">
               Manage projects
@@ -90,7 +88,8 @@ async function SettingsContent() {
   );
 }
 
-export default function SettingsPage() {
+export default async function SettingsPage() {
+  await requirePageSession();
   return (
     <Suspense fallback={<PageSkeleton />}>
       <SettingsContent />

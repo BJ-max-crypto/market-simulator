@@ -1,10 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { missingSupabaseConfig } from "@/lib/env";
+import { isClerkConfigured, missingSupabaseConfig } from "@/lib/env";
 
 const PUBLIC_PATHS = ["/login"];
 
-export async function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest, event: unknown) {
   const missing = missingSupabaseConfig();
   if (missing.length > 0) {
     const { pathname } = request.nextUrl;
@@ -24,6 +24,12 @@ export async function proxy(request: NextRequest) {
     url.pathname = "/setup";
     url.search = "";
     return NextResponse.redirect(url);
+  }
+
+  // Clerk reads the session here. Each page and route handler decides who may continue.
+  if (isClerkConfigured()) {
+    const { clerkMiddleware } = await import("@clerk/nextjs/server");
+    return clerkMiddleware()(request, event as never);
   }
 
   let response = NextResponse.next({ request });
@@ -74,5 +80,8 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
+  matcher: [
+    "/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
+    "/(api|trpc)(.*)",
+  ],
 };

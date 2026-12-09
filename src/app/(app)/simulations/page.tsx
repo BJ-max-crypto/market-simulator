@@ -1,3 +1,4 @@
+import { requirePageSession } from "@/lib/session";
 import Form from "next/form";
 import { Suspense } from "react";
 import { SimulationList } from "@/components/simulation-list";
@@ -40,7 +41,8 @@ async function History({ searchParams }: { searchParams: Promise<{ q?: string | 
   );
 }
 
-export default function SimulationsPage({ searchParams }: PageProps<"/simulations">) {
+export default async function SimulationsPage({ searchParams }: PageProps<"/simulations">) {
+  await requirePageSession();
   return (
     <Suspense fallback={<PageSkeleton />}>
       <History searchParams={searchParams} />

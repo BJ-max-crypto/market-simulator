@@ -1,3 +1,4 @@
+import { requirePageSession } from "@/lib/session";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -33,7 +34,8 @@ async function NewIdea({ params }: { params: Promise<{ projectId: string }> }) {
   );
 }
 
-export default function NewIdeaPage({ params }: PageProps<"/projects/[projectId]/ideas/new">) {
+export default async function NewIdeaPage({ params }: PageProps<"/projects/[projectId]/ideas/new">) {
+  await requirePageSession();
   return (
     <Suspense fallback={<PageSkeleton />}>
       <NewIdea params={params} />

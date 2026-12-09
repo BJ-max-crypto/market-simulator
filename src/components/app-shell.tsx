@@ -1,18 +1,24 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { isClerkConfigured } from "@/lib/env";
+import { getSessionUser } from "@/lib/session";
 import { NavLinks, NavList } from "./nav-links";
 import { SignOutButton } from "./sign-out-button";
 
 async function UserMenu() {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  if (isClerkConfigured()) {
+    const { Show, UserButton } = await import("@clerk/nextjs");
+    return (
+      <Show when="signed-in">
+        <UserButton />
+      </Show>
+    );
+  }
+  const user = await getSessionUser();
   if (!user) return null;
   return (
     <div className="flex items-center justify-between gap-2 text-sm">
-      <span className="truncate text-xs text-muted" title={user.email}>
+      <span className="truncate text-xs text-muted" title={user.email ?? undefined}>
         {user.email}
       </span>
       <SignOutButton />
