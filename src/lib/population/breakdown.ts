@@ -3,6 +3,9 @@ import type { SelectedMember } from "./sampler";
 
 export type BreakdownEntry = { label: string; count: number };
 
+/** Label for customers whose record doesn't include the attribute. */
+export const NOT_RECORDED = "Not recorded";
+
 export type PopulationBreakdown = {
   total: number;
   medianAge: number | null;
@@ -59,8 +62,9 @@ function tally(values: string[], { top, order }: { top?: number; order?: string[
   return entries;
 }
 
-function band(value: number, bands: [string, number, number][]): string {
-  return bands.find(([, min, max]) => value >= min && value <= max)?.[0] ?? "Unknown";
+function band(value: number | null, bands: [string, number, number][]): string {
+  if (value == null) return NOT_RECORDED;
+  return bands.find(([, min, max]) => value >= min && value <= max)?.[0] ?? NOT_RECORDED;
 }
 
 function median(values: number[]): number | null {
@@ -77,29 +81,30 @@ export function computeBreakdown(
 ): PopulationBreakdown {
   const byId = new Map(profiles.map((p) => [p.id, p]));
   const selected = members.map((m) => byId.get(m.customer_id)).filter((p): p is CustomerProfile => !!p);
-  const pick = (fn: (p: CustomerProfile) => string) => selected.map(fn);
+  const pick = (fn: (p: CustomerProfile) => string | null) => selected.map((p) => fn(p) ?? NOT_RECORDED);
+  const known = (values: (number | null)[]) => values.filter((v): v is number => v != null);
 
   return {
     total: members.length,
-    medianAge: median(selected.map((p) => p.age)),
-    medianIncome: median(selected.map((p) => p.annual_income)),
+    medianAge: median(known(selected.map((p) => p.age))),
+    medianIncome: median(known(selected.map((p) => p.annual_income))),
     intent: tally(members.map((m) => m.intent), { order: ["target", "adjacent", "skeptic", "baseline", "backfill"] }),
     segment: tally(members.map((m) => labels.segments.get(m.segment_key) ?? m.segment_key)),
     population: tally(members.map((m) => labels.populations.get(m.population_id) ?? m.population_id)),
-    age: tally(pick((p) => band(p.age, AGE_BANDS)), { order: AGE_BANDS.map(([l]) => l) }),
+    age: tally(pick((p) => band(p.age, AGE_BANDS)), { order: [...AGE_BANDS.map(([l]) => l), NOT_RECORDED] }),
     gender: tally(pick((p) => p.gender)),
     country: tally(pick((p) => p.country)),
     region: tally(pick((p) => p.region), { top: 8 }),
-    urbanicity: tally(pick((p) => p.urbanicity), { order: ["urban", "suburban", "rural"] }),
-    income: tally(pick((p) => band(p.annual_income, INCOME_BANDS)), { order: INCOME_BANDS.map(([l]) => l) }),
+    urbanicity: tally(pick((p) => p.urbanicity), { order: ["urban", "suburban", "rural", NOT_RECORDED] }),
+    income: tally(pick((p) => band(p.annual_income, INCOME_BANDS)), { order: [...INCOME_BANDS.map(([l]) => l), NOT_RECORDED] }),
     employment: tally(pick((p) => p.employment_status)),
     occupation: tally(pick((p) => p.occupation), { top: 8 }),
     industry: tally(pick((p) => p.industry), { top: 8 }),
     education: tally(pick((p) => p.education)),
     techAdoption: tally(pick((p) => p.tech_adoption), {
-      order: ["innovator", "early_adopter", "early_majority", "late_majority", "laggard"],
+      order: ["innovator", "early_adopter", "early_majority", "late_majority", "laggard", NOT_RECORDED],
     }),
-    priceSensitivity: tally(pick((p) => p.price_sensitivity), { order: ["low", "medium", "high"] }),
-    hasChildren: tally(pick((p) => (p.has_children ? "Has children" : "No children"))),
+    priceSensitivity: tally(pick((p) => p.price_sensitivity), { order: ["low", "medium", "high", NOT_RECORDED] }),
+    hasChildren: tally(pick((p) => (p.has_children == null ? null : p.has_children ? "Has children" : "No children"))),
   };
 }

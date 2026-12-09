@@ -73,18 +73,21 @@ export function sanitizeFilter(
     genders: c(filter.genders, catalog.genders, "gender"),
     countries: c(filter.countries, catalog.countries, "country"),
     regions: c(filter.regions, catalog.regions, "region"),
-    urbanicity: filter.urbanicity?.length ? filter.urbanicity : null,
+    urbanicity: c(filter.urbanicity, catalog.urbanicity, "area") as CustomerFilter["urbanicity"],
     occupations: c(filter.occupations, catalog.occupations, "occupation"),
     industries: c(filter.industries, catalog.industries, "industry"),
     employmentStatuses: c(filter.employmentStatuses, catalog.employment_statuses, "employment status"),
     educationLevels: c(filter.educationLevels, catalog.education_levels, "education level"),
     incomeMin,
     incomeMax,
-    hasChildren: filter.hasChildren ?? null,
+    hasChildren: catalog.has_children ? (filter.hasChildren ?? null) : null,
     interestsAny: c(filter.interestsAny, catalog.interests, "interest"),
-    techAdoption: filter.techAdoption?.length ? filter.techAdoption : null,
-    priceSensitivity: filter.priceSensitivity?.length ? filter.priceSensitivity : null,
+    techAdoption: c(filter.techAdoption, catalog.tech_adoption, "tech adoption") as CustomerFilter["techAdoption"],
+    priceSensitivity: c(filter.priceSensitivity, catalog.price_sensitivity, "price sensitivity") as CustomerFilter["priceSensitivity"],
   };
+  if (filter.hasChildren != null && !catalog.has_children) {
+    warnings.push(`Ignored the children filter in "${segmentLabel}": the customer database doesn't record children.`);
+  }
   if (sanitized.populationIds && !sanitized.populationIds.length) sanitized.populationIds = null;
   return Object.fromEntries(Object.entries(sanitized).filter(([, v]) => v != null)) as CustomerFilter;
 }

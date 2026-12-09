@@ -204,9 +204,8 @@ test.describe("business idea analyzer", () => {
     await clickVisibly(page.getByRole("button", { name: "Confirm and select customers" }));
     await expect(page).toHaveURL(new RegExp(`/simulations/${state.simulationId}/population$`));
     expect(sqlValue(`select status from public.business_idea_analyses where id = '${state.analysisId}'`)).toBe("confirmed");
-    await expect(page.getByRole("heading", { name: "Choose a customer population" })).toBeVisible();
-    await expect(page.getByRole("radio", { name: /All populations/ })).toHaveAttribute("aria-checked", "true");
-    await clickVisibly(page.getByRole("button", { name: "Select customers" }));
+    // The customer database has a single population, so selection starts without a picker.
+    await expect(page.getByRole("heading", { name: "Choose a customer population" })).toHaveCount(0);
     await expect(page.getByTestId("selected-count")).toContainText("100", { timeout: 60_000 });
     // The planner proposed an occupation that doesn't exist in the customer database; it was dropped, not used.
     await expect(page.getByText(/Astronaut/).first()).toBeVisible();
@@ -241,8 +240,12 @@ test.describe("population selection", () => {
     const breakdown = page.getByText("Demographic breakdown");
     await point(breakdown);
     await expect(page.getByText(/^100 customers · median age \d+/)).toBeVisible();
-    for (const group of ["Purchase likelihood", "Age", "Country", "Annual income", "Occupation", "Source population"]) {
+    for (const group of ["Purchase likelihood", "Age", "Region", "Annual income", "Occupation", "Price sensitivity", "Source population"]) {
       await expect(page.getByText(group, { exact: true }).first()).toBeVisible();
+    }
+    // Attributes the imported customer table doesn't record are left out rather than shown as empty bars.
+    for (const group of ["Country", "Industry", "Children"]) {
+      await expect(page.getByText(group, { exact: true })).toHaveCount(0);
     }
     await page.waitForTimeout(800);
     await expect(page.getByTestId("members-table").locator("tbody tr")).toHaveCount(50);
@@ -258,7 +261,7 @@ test.describe("population selection", () => {
     );
     expect(counts).toEqual(["100", "100", "0", expect.any(String), "t"]);
     expect(Number(counts[3])).toBeGreaterThanOrEqual(3);
-    expect(sqlValue(`select count(*) from public.customer_profiles`)).toBe("3000");
+    expect(sqlValue(`select count(*) from public.customer_profiles`)).toBe("1200");
     const [sel] = sql(
       `select requested_size, selected_count, algorithm_version, jsonb_array_length(criteria->'segments'), status, revision
        from public.population_selections where simulation_id = '${sid}'`,
@@ -383,7 +386,6 @@ test.describe("population selection", () => {
 
     await setMockMode("error_500");
     await page.goto(`/simulations/${state.missingInfoSimulationId}/population`);
-    await clickVisibly(page.getByRole("button", { name: "Select customers" }));
     await expect(page.getByText("Couldn't plan the population")).toBeVisible({ timeout: 30_000 });
     await setMockMode("ok");
     await clickVisibly(page.getByRole("button", { name: "Start from a general sample" }));

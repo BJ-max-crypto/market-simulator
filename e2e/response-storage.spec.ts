@@ -111,7 +111,7 @@ test("setup: two users, one completed simulation and one started simulation", as
   s.run2 = started.run.id;
 
   s.populations = sql(`select distinct population_id from public.simulation_responses where simulation_id = '${s.sim1}' order by 1`).map((r) => r[0]);
-  expect(s.populations.length, "the selection spans several populations").toBeGreaterThan(1);
+  expect(s.populations, "every customer comes from the imported customer population").toEqual(["00000000-0000-4000-8000-000000000001"]);
   s.sharedCustomer = sqlValue(
     `select customer_id from public.population_selection_members where simulation_id = '${s.sim2}'
      intersect select customer_id from public.simulation_responses where simulation_id = '${s.sim1}' limit 1`,
@@ -269,7 +269,8 @@ test("retrieval: by simulation, customer and population, through the API and the
   const f = facts.data![0];
   expect(typeof f.age).toBe("number");
   expect(typeof f.annual_income).toBe("number");
-  expect(typeof f.has_children).toBe("boolean");
+  expect(f.has_children, "the imported table doesn't record children").toBeNull();
+  expect(typeof f.price_sensitivity).toBe("string");
   expect(f.sentiment).toMatch(/negative|neutral|positive/);
   const avg = facts.data!.reduce((sum, r) => sum + r.product_interest, 0) / SIZE;
   const run = await ok<{ summary: { count: number; avgInterest: number } }>(api.get(`/api/simulations/${s.sim1}/run`));
@@ -336,7 +337,8 @@ test("authorization: other users and anonymous callers can't read or write anoth
     expect((await db.from("simulation_responses").insert({ simulation_id: s.sim1, customer_id: ownerRow[1] })).error?.code).toBe("42501");
     expect((await db.from("simulation_responses").update({ product_interest: 100 }).eq("id", ownerRow[0])).error?.code).toBe("42501");
     expect((await db.from("simulation_responses").delete().eq("id", ownerRow[0])).error?.code).toBe("42501");
-    expect((await db.from("customer_profiles").update({ age: 99 }).eq("id", ownerRow[1])).error?.code).toBe("42501");
+    // customer_profiles is a read-only view over the imported table: no write privilege, and not updatable.
+    expect(["42501", "0A000"]).toContain((await db.from("customer_profiles").update({ age: 99 }).eq("id", ownerRow[1])).error?.code);
   }
 
   // Anonymous callers have no access at all.
@@ -352,7 +354,7 @@ test("authorization: other users and anonymous callers can't read or write anoth
 
 test("original customer profiles are preserved", async () => {
   expect(profilesChecksum()).toBe(s.checksum);
-  expect(sqlValue("select count(*) from public.customer_profiles")).toBe("3000");
+  expect(sqlValue("select count(*) from public.customer_profiles")).toBe("1200");
   expect(
     sqlValue(`select count(*) from public.simulation_responses r join public.customer_profiles p on p.id = r.customer_id
       where r.simulation_id in ('${s.sim1}', '${s.sim2}') and r.customer_snapshot <> to_jsonb(p) - 'created_at'`),

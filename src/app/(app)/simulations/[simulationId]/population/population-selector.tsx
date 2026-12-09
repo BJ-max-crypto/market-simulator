@@ -85,7 +85,9 @@ export function PopulationSelector({
   const [loadingMore, setLoadingMore] = useState(false);
   const started = useRef(false);
   const singlePopulation = catalog.populations.length === 1 ? catalog.populations[0].id : null;
-  const [scope, setScope] = useState<string | null>(initialSelection?.criteria.populationIds?.[0] ?? singlePopulation);
+  const [scope, setScope] = useState<string | null>(
+    initialSelection ? (initialSelection.criteria.populationIds?.[0] ?? null) : singlePopulation,
+  );
   const scopeIds = scope ? [scope] : null;
   const [choosing, setChoosing] = useState(!initialSelection && catalog.populations.length > 1);
   const available = scope
@@ -553,13 +555,13 @@ export function PopulationSelector({
                         <td className="px-3 py-2">
                           <p className="font-medium">{m.profile?.display_name}</p>
                           <p className="text-xs text-muted">
-                            {m.profile?.age} · {m.profile?.gender}
+                            {[m.profile?.age, m.profile?.gender].filter((v) => v != null).join(" · ")}
                           </p>
                         </td>
                         <td className="px-3 py-2 text-xs">
-                          {m.profile?.city}, {m.profile?.region}
+                          {[m.profile?.city, m.profile?.region, m.profile?.country].filter(Boolean).join(", ") || "–"}
                         </td>
-                        <td className="px-3 py-2 text-xs">{m.profile?.occupation}</td>
+                        <td className="px-3 py-2 text-xs">{m.profile?.occupation ?? "–"}</td>
                         <td className="px-3 py-2">
                           <Badge tone={m.intent === "backfill" ? "neutral" : INTENT_COPY[m.intent].tone}>
                             {segment?.label ?? "Backfill"}

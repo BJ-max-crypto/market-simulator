@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { generateStructured, getClaudeModel } from "@/lib/ai/claude";
 import { currentAnalysis } from "@/lib/analysis/schema";
 import { ApiError, databaseError } from "@/lib/api";
-import { getFullCustomerProfiles } from "@/lib/customers/retrieval";
+import { getCustomersByIds, getFullCustomerProfiles } from "@/lib/customers/retrieval";
 import { getAnalysisForSimulation } from "@/lib/data";
 import { getSelection } from "@/lib/population/engine";
 import { buildCustomerPrompt, buildSystemBlocks } from "./prompt";
@@ -263,13 +263,18 @@ export async function processNextBatch(supabase: SupabaseClient, run: Simulation
 export async function getFailedItems(supabase: SupabaseClient, runId: string) {
   const { data, error } = await supabase
     .from("simulation_run_items")
-    .select("customer_id,attempts,last_error,profile:customer_profiles(display_name)")
+    .select("customer_id,attempts,last_error")
     .eq("run_id", runId)
     .eq("status", "failed")
     .order("position")
     .limit(50);
   if (error) throw databaseError(error, "load failed customers");
-  return (data ?? []) as unknown as { customer_id: string; attempts: number; last_error: string | null; profile: { display_name: string } | null }[];
+  const items = (data ?? []) as { customer_id: string; attempts: number; last_error: string | null }[];
+  const profiles = new Map((await getCustomersByIds(supabase, items.map((i) => i.customer_id))).map((p) => [p.id, p]));
+  return items.map((item) => {
+    const profile = profiles.get(item.customer_id);
+    return { ...item, profile: profile ? { display_name: profile.display_name } : null };
+  });
 }
 
 export async function getSimulationSummary(

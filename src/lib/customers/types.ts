@@ -32,27 +32,32 @@ export const CustomerFilterSchema = z.object({
 
 export type CustomerFilter = z.infer<typeof CustomerFilterSchema>;
 
+/**
+ * A customer as exposed by the customer_profiles view over the imported
+ * population. Attributes the import doesn't record are null.
+ */
 export type CustomerProfile = {
   id: string;
   population_id: string;
+  customer_code: string;
   display_name: string;
-  age: number;
-  gender: string;
-  country: string;
-  region: string;
-  city: string;
-  urbanicity: "urban" | "suburban" | "rural";
-  occupation: string;
-  industry: string;
-  employment_status: string;
-  annual_income: number;
-  education: string;
-  household_size: number;
-  has_children: boolean;
+  age: number | null;
+  gender: string | null;
+  country: string | null;
+  region: string | null;
+  city: string | null;
+  urbanicity: "urban" | "suburban" | "rural" | null;
+  occupation: string | null;
+  industry: string | null;
+  employment_status: string | null;
+  annual_income: number | null;
+  education: string | null;
+  household_size: number | null;
+  has_children: boolean | null;
   interests: string[];
   personal_values: string[];
-  tech_adoption: string;
-  price_sensitivity: string;
+  tech_adoption: string | null;
+  price_sensitivity: string | null;
 };
 
 export type CustomerRef = Pick<CustomerProfile, "id" | "population_id">;
@@ -60,8 +65,8 @@ export type CustomerRef = Pick<CustomerProfile, "id" | "population_id">;
 export type CustomerAttributeCatalog = {
   total_customers: number;
   populations: { id: string; slug: string; name: string; customer_count: number }[];
-  age: { min: number; max: number };
-  annual_income: { min: number; max: number };
+  age: { min: number | null; max: number | null };
+  annual_income: { min: number | null; max: number | null };
   genders: string[];
   countries: string[];
   regions: string[];
@@ -73,4 +78,6 @@ export type CustomerAttributeCatalog = {
   interests: string[];
   tech_adoption: string[];
   price_sensitivity: string[];
+  /** Whether any customer records if they have children. */
+  has_children: boolean;
 };

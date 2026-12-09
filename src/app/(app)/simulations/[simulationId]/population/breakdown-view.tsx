@@ -1,5 +1,5 @@
 import { Card, CardHeader } from "@/components/ui";
-import type { BreakdownEntry, PopulationBreakdown } from "@/lib/population/breakdown";
+import { NOT_RECORDED, type BreakdownEntry, type PopulationBreakdown } from "@/lib/population/breakdown";
 
 const INTENT_LABELS: Record<string, string> = {
   target: "Likely customers",
@@ -19,14 +19,14 @@ function Bars({ title, entries, total }: { title: string; entries: BreakdownEntr
         {entries.map((e) => {
           const pct = total ? Math.round((e.count / total) * 100) : 0;
           return (
-            <li key={e.label} className="grid grid-cols-[minmax(0,8rem)_1fr_3.5rem] items-center gap-2 text-xs">
+            <li key={e.label} className="grid grid-cols-[minmax(0,8rem)_1fr_4.5rem] items-center gap-2 text-xs">
               <span className="truncate" title={pretty(e.label)}>
                 {pretty(e.label)}
               </span>
               <span className="h-1.5 overflow-hidden rounded-full bg-zinc-100">
                 <span className="block h-full rounded-full bg-zinc-800" style={{ width: `${pct}%` }} />
               </span>
-              <span className="text-right tabular-nums text-muted">
+              <span className="whitespace-nowrap text-right tabular-nums text-muted">
                 {e.count} <span className="text-zinc-400">· {pct}%</span>
               </span>
             </li>
@@ -66,7 +66,7 @@ export function BreakdownView({ breakdown }: { breakdown: PopulationBreakdown })
         } (local currency)`}
       />
       <div className="grid gap-x-8 gap-y-6 p-5 sm:grid-cols-2 lg:grid-cols-3">
-        {groups.map(([title, entries]) => (
+        {groups.filter(([, entries]) => entries.some((e) => e.label !== NOT_RECORDED)).map(([title, entries]) => (
           <Bars key={title} title={title} entries={entries} total={t} />
         ))}
       </div>

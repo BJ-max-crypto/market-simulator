@@ -6,7 +6,7 @@
  * Control endpoints:
  *   POST /__mock/scenario {
  *     "mode": "ok" | "error_500" | "rate_limit" | "auth_error" | "invalid_output",
- *     "failFor": { "names": ["Customer Name"], "kind": "error" | "invalid" },  // customer simulation only
+ *     "failFor": { "names": ["<text from the customer's profile>"], "kind": "error" | "invalid" },  // customer simulation only
  *     "flakyEvery": 4,     // every 4th customer call returns invalid output once
  *     "delayMs": 400,      // latency per call
  *     "inventNumbers": true // the first report narrative cites a statistic that isn't in the data
@@ -243,7 +243,7 @@ function populationPlan() {
         intent: "skeptic",
         rationale: "Retirees with low tech adoption are unlikely to keep an app inventory current.",
         share: 0.2,
-        filter: { employmentStatuses: ["retired"], techAdoption: ["late_majority", "laggard"] },
+        filter: { ageMin: 65, employmentStatuses: ["retired"], techAdoption: ["late_majority", "laggard"] },
       },
       {
         key: "price-sensitive-students",
@@ -251,7 +251,7 @@ function populationPlan() {
         intent: "skeptic",
         rationale: "Students with tight budgets may reject a subscription.",
         share: 0.15,
-        filter: { employmentStatuses: ["student"], priceSensitivity: ["high"] },
+        filter: { occupations: ["Student"], priceSensitivity: ["high"] },
       },
     ],
     notes: "Mock plan",
@@ -273,16 +273,18 @@ const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
 
 /** A plausible reaction derived from the profile, so results vary by customer like a real model's would. */
 function customerResponse(prompt: string, system: string, schema: Record<string, unknown> | undefined) {
-  const name = profileField(prompt, "display name") ?? "Customer";
+  const name = profileField(prompt, "occupation") ?? "Customer";
+  const summary = profileField(prompt, "bio") ?? prompt;
   const age = Number(profileField(prompt, "age") ?? 40);
   const interests = (profileField(prompt, "interests") ?? "").split(", ");
   const tech = profileField(prompt, "tech adoption") ?? "early_majority";
   const priceSensitivity = profileField(prompt, "price sensitivity") ?? "medium";
-  const hasChildren = profileField(prompt, "has children") === "yes";
+  const hasChildren =
+    profileField(prompt, "has children") === "yes" || /children/i.test(profileField(prompt, "lifestyle") ?? "");
   const relevant = interests.filter((i) => ["cooking", "nutrition", "parenting", "wellness", "fitness", "sustainability"].includes(i));
   const priced = !system.includes("No price has been set");
 
-  let interest = 25 + relevant.length * 14 + (hasChildren ? 12 : 0) + (hash(name) - 0.5) * 24;
+  let interest = 25 + relevant.length * 14 + (hasChildren ? 12 : 0) + (hash(summary) - 0.5) * 24;
   interest += { innovator: 15, early_adopter: 10, early_majority: 0, late_majority: -12, laggard: -22 }[tech] ?? 0;
   if (age >= 65) interest -= 10;
   if (priceSensitivity === "high") interest -= 8;
@@ -337,7 +339,7 @@ function customerResponse(prompt: string, system: string, schema: Record<string,
             ? "It's a nice idea, but I'm not sure I'd stick with it."
             : "Not for me. I don't see myself using this.",
     },
-    reasoning: `${name} is ${age}, ${tech.replace("_", " ")} with technology, has ${priceSensitivity} price sensitivity, ${hasChildren ? "has children" : "has no children"}, and ${relevant.length ? `is interested in ${relevant.join(", ")}` : "has no related interests"}.`,
+    reasoning: `This ${name.toLowerCase()} is ${age}, ${tech.replace("_", " ")} with technology, has ${priceSensitivity} price sensitivity, ${hasChildren ? "has children" : "has no children"}, and ${relevant.length ? `is interested in ${relevant.join(", ")}` : "has no related interests"}.`,
     research_answers: questionIds.map((question_id) => ({
       question_id,
       answer: productInterest >= 50 ? "Yes, I could see myself doing that." : "Probably not; it's not a priority for me.",
@@ -377,8 +379,9 @@ const server = createServer(async (req, res) => {
   const toolName: string | null = body.tool_choice?.name ?? body.tools?.[0]?.name ?? null;
   const firstUser = body.messages?.find((m: { role: string }) => m.role === "user");
   const prompt = typeof firstUser?.content === "string" ? firstUser.content : "";
-  const customer = toolName === "record_customer_response" ? profileField(prompt, "display name") : null;
-  requests.push({ tool: toolName, apiKeyPresent: !!req.headers["x-api-key"], mode, customer, at: new Date().toISOString() });
+  const failing =
+    toolName === "record_customer_response" && failFor ? failFor.names.some((text) => prompt.includes(text)) : false;
+  requests.push({ tool: toolName, apiKeyPresent: !!req.headers["x-api-key"], mode, customer: toolName === "record_customer_response" ? profileField(prompt, "bio") : null, at: new Date().toISOString() });
 
   if (mode === "auth_error") {
     return send(res, 401, { type: "error", error: { type: "authentication_error", message: "invalid x-api-key" } });
@@ -394,14 +397,14 @@ const server = createServer(async (req, res) => {
   if (toolName === "record_customer_response") {
     await new Promise((r) => setTimeout(r, delayMs));
     customerCalls += 1;
-    if (customer && failFor?.names.includes(customer) && failFor.kind === "error") {
+    if (failing && failFor?.kind === "error") {
       return send(res, 500, { type: "error", error: { type: "api_error", message: "Internal server error" } });
     }
     const system = Array.isArray(body.system) ? body.system.map((b: { text: string }) => b.text).join("\n") : String(body.system ?? "");
     const response = customerResponse(prompt, system, body.tools?.[0]?.input_schema);
     const invalid =
       mode === "invalid_output" ||
-      (customer && failFor?.names.includes(customer) && failFor.kind === "invalid") ||
+      (failing && failFor?.kind === "invalid") ||
       (flakyEvery > 0 && customerCalls % flakyEvery === 0 && body.messages.length === 1);
     input = invalid ? { ...response, product_interest: 150, research_answers: [] } : response;
   } else if (mode === "invalid_output") {

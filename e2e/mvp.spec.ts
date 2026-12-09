@@ -121,28 +121,24 @@ test.describe("simulation flow", () => {
     await expect(page).toHaveURL(new RegExp(`/simulations/${state.simulationId}/population$`));
   });
 
-  test("population step lists real populations with counts and samples only the chosen one", async ({ page }) => {
+  test("population step reads the imported customers and samples a representative mix", async ({ page }) => {
     await page.goto(`/simulations/${state.simulationId}/population`);
-    const picker = page.getByRole("radiogroup", { name: "Customer population" });
-    const populations = sql("select p.id, p.name, count(c.*) from public.populations p join public.customer_profiles c on c.population_id = p.id group by 1, 2 order by 2");
-    const total = populations.reduce((sum, [, , n]) => sum + Number(n), 0);
-    await expect(picker.getByRole("radio")).toHaveCount(populations.length + 1);
-    await expect(picker.getByRole("radio", { name: /All populations/ })).toContainText(total.toLocaleString("en-US"));
-    for (const [, name, count] of populations) {
-      await expect(picker.getByRole("radio", { name: new RegExp(name) })).toContainText(Number(count).toLocaleString("en-US"));
-    }
-
-    const [populationId, populationName, populationCount] = populations.find(([, name]) => name.includes("United Kingdom"))!;
+    const [populationId, populationName, populationCount] = sql(
+      "select p.id, p.name, count(c.*) from public.customer_populations p join public.customer_profiles c on c.population_id = p.id group by 1, 2",
+    )[0];
+    expect(populationCount, "every imported row is readable through the view").toBe(sqlValue("select count(*) from public.populations where coalesce(customer_id, '') <> ''"));
     state.populationId = populationId;
     state.populationName = populationName;
-    await clickVisibly(picker.getByRole("radio", { name: new RegExp(populationName) }));
-    await expect(picker.getByRole("radio", { name: new RegExp(populationName) })).toHaveAttribute("aria-checked", "true");
-    await expect(page.getByText(`${Number(populationCount).toLocaleString("en-US")} customers available`)).toBeVisible();
-    await clickVisibly(page.getByRole("button", { name: "50", exact: true }));
-    await clickVisibly(page.getByRole("button", { name: "Select customers" }));
 
-    await expect(page.getByTestId("selected-count")).toContainText(`${SIZE}`, { timeout: 60_000 });
-    await expect(page.getByLabel("Customer population")).toHaveValue(populationId);
+    // With a single population there is nothing to choose, so customers are selected straight away.
+    await expect(page.getByRole("radiogroup", { name: "Customer population" })).toHaveCount(0);
+    await expect(page.getByTestId("selected-count")).toContainText("100", { timeout: 60_000 });
+    const scope = page.getByLabel("Customer population");
+    await expect(scope).toHaveValue(populationId);
+    await expect(scope.locator("option:checked")).toHaveText(`${populationName} (${Number(populationCount).toLocaleString("en-US")} customers)`);
+    await clickVisibly(page.getByRole("button", { name: "50", exact: true }));
+    await clickVisibly(page.getByRole("button", { name: "Apply and re-select" }));
+    await expect(page.getByTestId("selected-count")).toContainText(`${SIZE} / ${SIZE} customers selected`, { timeout: 60_000 });
 
     const members = sql(
       `select m.population_id, m.intent, count(*) from public.population_selection_members m where m.simulation_id = '${state.simulationId}' group by 1, 2`,
@@ -151,7 +147,13 @@ test.describe("simulation flow", () => {
     expect(members.reduce((sum, [, , n]) => sum + Number(n), 0)).toBe(SIZE);
     // A representative sample includes people who probably aren't interested.
     expect(members.some(([, intent]) => intent === "skeptic" || intent === "baseline")).toBe(true);
-    expect(sqlValue(`select criteria->'populationIds'->>0 from public.population_selections where simulation_id = '${state.simulationId}'`)).toBe(populationId);
+    expect(
+      sqlValue(
+        `select count(*) from public.population_selection_members m where m.simulation_id = '${state.simulationId}'
+         and not exists (select 1 from public.populations p where md5('customer:' || p.customer_id)::uuid = m.customer_id)`,
+      ),
+      "every member is one of the imported customer rows",
+    ).toBe("0");
 
     await clickVisibly(page.getByRole("button", { name: "Confirm population" }));
     await expect(page.getByText("Confirmed · ready for simulation")).toBeVisible();
@@ -256,7 +258,7 @@ test.describe("simulation flow", () => {
     await expect(page.getByTestId("service-status")).toContainText("Configured");
     await expect(page.getByTestId("service-status")).toContainText("Custom: 127.0.0.1:4010");
     const list = page.getByTestId("population-list");
-    for (const [, name, count] of sql("select p.id, p.name, count(c.*) from public.populations p join public.customer_profiles c on c.population_id = p.id group by 1, 2")) {
+    for (const [, name, count] of sql("select p.id, p.name, count(c.*) from public.customer_populations p join public.customer_profiles c on c.population_id = p.id group by 1, 2")) {
       await expect(list.getByRole("listitem").filter({ hasText: name })).toContainText(`${Number(count).toLocaleString("en-US")} customers`);
     }
     await point(list);
