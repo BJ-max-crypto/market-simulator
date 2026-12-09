@@ -11,6 +11,7 @@
     "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit",
     "seed:generate": "tsx scripts/generate-customer-seed.ts",
+    "setup-sql:build": "tsx scripts/build-production-setup.ts",
     "mock:anthropic": "tsx scripts/mock-anthropic.ts",
     "db:start": "supabase start",
     "db:reset": "supabase db reset"
