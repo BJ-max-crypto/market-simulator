@@ -9,6 +9,7 @@ const analysis: BusinessIdeaAnalysis = {
   productName: "FridgeChef",
   productDescription: "Plans dinners from what's in your fridge.",
   industry: "Food technology",
+  productCategory: "Mobile app",
   targetMarket: { summary: "Busy parents", basis: "stated", segments: [] },
   customerProblem: "Deciding what to cook.",
   proposedSolution: "An app.",
@@ -25,6 +26,7 @@ const analysis: BusinessIdeaAnalysis = {
     { question: "What would you pay?", category: "pricing" },
   ],
   assumptions: [],
+  weaknesses: [],
   missingInformation: [],
 };
 
@@ -102,7 +104,8 @@ describe("prompts", () => {
   const profile = {
     id: "5bd7d133-4682-47d7-a39e-eeae602bcfd1",
     population_id: "7f6c1b0e-3d55-4a51-9f0a-1a2b3c4d5e01",
-    display_name: "Amelia Lopez",
+    customer_code: "CUST-000001",
+    display_name: "CUST-000001",
     age: 43,
     annual_income: 66000,
     has_children: false,
@@ -114,7 +117,6 @@ describe("prompts", () => {
 
   it("renders every descriptive column, including ones the app doesn't know about", () => {
     const text = renderCustomerProfile(profile);
-    expect(text).toContain("- display name: Amelia Lopez");
     expect(text).toContain("- annual income: 66,000");
     expect(text).toContain("- has children: no");
     expect(text).toContain("- interests: film, gadgets");
@@ -125,6 +127,7 @@ describe("prompts", () => {
     const text = buildCustomerPrompt(profile);
     expect(text).not.toContain(profile.id);
     expect(text).not.toContain(profile.population_id);
+    expect(text).not.toContain("CUST-000001");
     expect(text).not.toContain("created at");
     expect(text).not.toContain("bio");
     expect(text).not.toMatch(/skeptic|target|segment|intent/i);

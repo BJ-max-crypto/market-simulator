@@ -2,10 +2,15 @@
 
 Test a business idea against a panel of synthetic customers.
 
-1. **Business idea analyzer.** Describe an idea. Claude turns it into a structured research specification covering product, target market, problem and solution, pricing, features, competitors, research questions and assumptions. You then review and edit it. Anything you didn't provide stays unknown instead of being guessed.
-2. **Population selection.** From the confirmed analysis, the engine picks existing customer profiles from Supabase across several segments. These include likely buyers, adjacent customers, skeptics and a general-population baseline. It shows the demographic breakdown, and you can adjust the selection before confirming it. Selections are seeded and stored with their criteria, so they can be reproduced exactly.
+**Everything this app produces is an AI-generated simulation.** Synthetic customer profiles are role-played by Claude. The results are not real customer interviews and do not prove market demand.
+
+The app is organised into Dashboard, New Simulation, Previous Simulations and Settings. A simulation goes through five steps: idea, analysis, population, simulation and report.
+
+1. **Business idea analyzer.** Fill in the idea form: name, description, problem, target customer, proposed price, and optional context. Claude turns it into a structured research specification covering product, target market, problem and solution, pricing, features, competitors, research questions and assumptions. You then review and edit it. Anything you didn't provide stays unknown instead of being guessed.
+2. **Population selection.** From the confirmed analysis, the engine picks existing customer profiles from Supabase (your imported `public.populations` rows) across several segments. These include likely buyers, adjacent customers, skeptics and a general-population baseline. It shows the demographic breakdown, and you can adjust the selection before confirming it. Selections are seeded and stored with their criteria, so they can be reproduced exactly.
 3. **Customer simulation.** Each selected customer evaluates the idea individually. One Claude call per customer receives that customer's complete profile and the frozen idea, and returns a schema-validated JSON response: interest and purchase likelihood (0–100), perceived value, price reaction, motivation, objections, problems, feature preferences, an overall reaction, reasoning, and an answer to every research question. Customers are processed in batches through a database work queue, so a run can be paused, survives a closed tab or a crashed worker, and can retry failed customers. Every response is stored as synthetic (`is_synthetic`, enforced by the database) and labelled as a simulation in the API and UI. It is not real customer research.
 4. **Response storage.** Each response is stored once per customer and simulation in `simulation_responses`. A row holds the complete structured response, the customer profile exactly as the model saw it, the model, the prompt version, and timestamps. Responses can be retrieved by simulation, customer or population. Row-level security limits every read to the owner's simulations, and responses are written only by the server-side save function. Flat views prepare the data for statistical aggregation.
+5. **Research report.** The backend computes every statistic from the stored responses: overall interest, average likelihood, score bands, segment breakdown, price reactions, willingness to pay, feature demand, and price sensitivity by income and age. Claude then groups motivations and objections into themes, assigns every response to a theme (the counts are computed in code), and writes the interpretation: headline, segment insights, pricing feedback, weaknesses, opportunities and a final assessment. A guard rejects any narrative that cites a number not present in the computed statistics, and Claude is asked once to correct it. Reports are stored in `research_reports` and can be revisited or regenerated.
 
 Stack: Next.js 16 (App Router, Cache Components), Supabase (Postgres, Auth, RLS), the Anthropic SDK, Zod and Tailwind.
 
@@ -34,9 +39,20 @@ Keys live only in `.env.local`, which is git-ignored, or in your host's environm
 | `ANTHROPIC_BASE_URL` | Optional. Set it to `http://127.0.0.1:4010` to use the local mock, described in the testing section. |
 | `SIMULATION_CONCURRENCY` | Optional. Claude calls in flight at once within a simulation batch, from 1 to 10. The default is 4. |
 
+### Deploying to Vercel
+
+Import the repository in Vercel and add the environment variables listed in the previous section under **Project → Settings → Environment Variables**. Use your hosted Supabase project's URL and publishable or anon key, and a real `ANTHROPIC_API_KEY` (mark it Sensitive). Don't set `ANTHROPIC_BASE_URL` in production. `NEXT_PUBLIC_*` values are built into the app, so redeploy after changing them. Until the Supabase variables are set, every page redirects to `/setup`, which lists what's missing.
+
+Set up the hosted database once by pasting `supabase/production-setup.sql` into the Supabase **SQL editor** and running it. It needs the customer CSV already imported into `public.populations`, and it runs in a single transaction that rolls back if anything fails or if `public.populations` would change. Alternatively, run `npx supabase link --project-ref <ref>` and then `npx supabase db push`. After changing a migration, rebuild the script with `npm run setup-sql:build`; a unit test fails if it is out of date. Simulation batches and report generation run as API routes with `maxDuration` of 300 seconds. **Settings** in the app shows whether Claude and Supabase are configured, without revealing any keys.
+
 ### Customer profiles
 
-The selection engine only reads existing rows in `customer_profiles`; it never creates customers. `supabase/seed.sql` loads 3,000 deterministic synthetic profiles across three populations (US, UK and Canada) for local development. It is generated by `npm run seed:generate`. To use your own data, load it into `populations` and `customer_profiles` (schema in `supabase/migrations/`) instead.
+Customers come from the CSV import in `public.populations`, with one row per customer: `customer_id`, `age`, `gender`, `location`, `occupation`, `education`, `annual_income`, `personality`, `values`, `interests`, `customer_summary`, and so on. The app never writes to that table and doesn't change its grants or row-level security. It reads the table through two read-only views:
+
+- `customer_profiles` maps each row to the app's profile shape. The `id` is a stable UUID derived from `customer_id`. `location` ("Austin TX") is split into `city` and `region`, `annual_income` ("$115,000") becomes a number, `interests` becomes a list, and `customer_summary` becomes `bio`. The text columns (`personality`, `motivations`, `pain_points`, `objections` and the rest) are passed through, so the model sees the whole person. The source `purchase_likelihood` and `product_interest` scores are left out so they can't anchor the simulated answers. Attributes the CSV doesn't have, such as country, industry and children, are null; the planner isn't offered them, and the breakdown hides them.
+- `customer_populations` presents the import as a single population.
+
+Only signed-in users can read the views. The base table keeps row-level security with no policies, so it isn't readable directly through the API. `supabase/seed.sql` loads 1,200 deterministic synthetic rows in the same CSV shape for local development; it is generated by `npm run seed:generate`.
 
 ## Testing
 
@@ -70,6 +86,8 @@ They cover:
 - a customer that fails all 3 attempts, then succeeds when retried;
 - one synthetic response per selected customer, scores within range, customer profiles unchanged, and duplicate responses rejected by the database;
 - the population locking once a simulation has started;
+- the MVP flow: dashboard and navigation, idea form validation, the analysis review, choosing a population with real counts and sampling only from it, a full simulation, and the report, whose figures are checked against SQL;
+- a narrative citing invented numbers is rejected and corrected; double submissions create one simulation; history and dashboard stats; mobile layout;
 - response storage: the complete response, model, prompt version, timestamps and status; retrieval by simulation, customer and population; a second user and anonymous callers denied at both the API and the database; concurrent and repeated saves producing one row; malformed responses rejected; profiles unchanged.
 
 ## How it fits together
@@ -80,10 +98,11 @@ They cover:
 | `src/lib/customers/` | Customer filters and retrieval from Supabase |
 | `src/lib/population/` | Segment planning (Claude), seeded stratified sampling, the breakdown, and save/verify |
 | `src/lib/simulation/` | Idea snapshot, response schema, per-customer prompt, the batch engine, and result summaries |
+| `src/lib/report/` | Backend statistics, theme discovery and assignment, the narrative prompt and schema, and the number guard |
 | `src/app/api/` | Authenticated route handlers. Claude is only called from here |
 | `supabase/migrations/` | Schema, RLS, the catalog function, and the atomic `save_population_selection` RPC, and the simulation work queue RPCs |
 
-The database enforces no duplicate customers within a simulation (`unique (simulation_id, customer_id)`). Each member keeps its permanent `customer_id` and `population_id`, enforced by a composite foreign key to `customer_profiles`.
+The database enforces no duplicate customers within a simulation (`unique (simulation_id, customer_id)`). Each member keeps its permanent `customer_id` and `population_id`. Because `customer_profiles` is a view, `save_population_selection` checks that every member exists in it instead of relying on a foreign key.
 
 A simulation run copies the confirmed population into `simulation_run_items`, a work queue. Each batch claims customers with a time-limited lease (`FOR UPDATE SKIP LOCKED`), so several workers never process the same customer. If a worker disappears, its customers are reclaimed when the lease expires. `simulation_responses` allows one row per customer and simulation, and responses can't be updated. Rate limits and configuration errors hand customers back without using up an attempt. Other failures use one of 3 attempts.
 

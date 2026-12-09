@@ -1,11 +1,20 @@
 import type { IdeaSnapshot } from "./schema";
 
 /**
- * Columns that identify the record rather than describe the person. The
+ * Columns that identify the record rather than describe the person (the
+ * import has no names, so the display name is the customer code). The
  * selection segment and intent are not stored on the profile, and are never
  * shown to the model, so labels like "skeptic" can't bias the response.
  */
-const HIDDEN_PROFILE_KEYS = new Set(["id", "population_id", "created_at", "updated_at", "embedding"]);
+const HIDDEN_PROFILE_KEYS = new Set([
+  "id",
+  "population_id",
+  "customer_code",
+  "display_name",
+  "created_at",
+  "updated_at",
+  "embedding",
+]);
 
 const humanize = (key: string) => key.replace(/_/g, " ");
 

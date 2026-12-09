@@ -28,6 +28,8 @@ export const SelectionCriteriaSchema = z
   .object({
     segments: z.array(SegmentSchema).min(1, "Add at least one segment.").max(8, "Use at most 8 segments."),
     notes: z.string().trim().max(1000).nullish(),
+    /** Customer populations to sample from. Null or absent means every population. */
+    populationIds: z.array(z.uuid()).min(1).max(10).nullish(),
   })
   .superRefine((criteria, ctx) => {
     const keys = new Set<string>();

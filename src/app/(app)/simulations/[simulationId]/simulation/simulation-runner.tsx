@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Badge, Button, Card, CardHeader, Field, Select, Spinner } from "@/components/ui";
+import { Alert, Badge, Button, ButtonLink, Card, CardHeader, Field, Select, Spinner } from "@/components/ui";
 import { apiFetch, ClientApiError } from "@/lib/client-api";
 import {
   DEFAULT_BATCH_SIZE,
@@ -326,6 +326,15 @@ export function SimulationRunner({
         </div>
       </Card>
 
+      {run.status === "completed" && progress.completed > 0 && (
+        <Alert
+          tone="success"
+          title="Simulation complete"
+          action={<ButtonLink href={`/simulations/${simulationId}/report`}>View research report</ButtonLink>}
+        >
+          {progress.completed} simulated responses are saved. Turn them into a research report with statistics and Claude&apos;s interpretation.
+        </Alert>
+      )}
       {notice && <Alert tone={notice.tone}>{notice.message}</Alert>}
       {run.last_error && run.status === "paused" && !notice && <Alert title="Paused">{run.last_error}</Alert>}
 

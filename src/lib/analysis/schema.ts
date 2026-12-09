@@ -19,6 +19,7 @@ export const IdeaInputSchema = z.object({
     .refine((value) => value.split(/\s+/).filter(Boolean).length >= 5, {
       message: "Describe your idea in at least a full sentence.",
     }),
+  problem: optionalText(2000, "Problem"),
   targetCustomer: optionalText(1000, "Target customer"),
   proposedPricing: optionalText(500, "Proposed pricing"),
   additionalContext: optionalText(3000, "Additional context"),
@@ -27,7 +28,10 @@ export const IdeaInputSchema = z.object({
 export type IdeaInput = z.output<typeof IdeaInputSchema>;
 
 export const AnalyzeRequestSchema = z.object({
-  projectId: z.uuid("Choose a project."),
+  /** Defaults to the user's default project. */
+  projectId: z.uuid("Choose a project.").optional(),
+  /** Client-generated per form submission; resubmitting the same key never starts a second analysis. */
+  submissionKey: z.uuid().optional(),
   input: IdeaInputSchema,
 });
 
@@ -37,6 +41,7 @@ export const ANALYSIS_FIELDS = [
   "productName",
   "productDescription",
   "industry",
+  "productCategory",
   "targetMarket",
   "customerProblem",
   "proposedSolution",
@@ -51,7 +56,10 @@ export const BusinessIdeaAnalysisSchema = z.object({
     .nullable()
     .describe("The product or business name. Null unless the user supplied or explicitly mentioned one."),
   productDescription: text(1500).describe("A neutral, concise restatement of what the product is and does."),
-  industry: text(120).nullable().describe("The industry or category. Null if it cannot be determined."),
+  industry: text(120).nullable().describe("The industry. Null if it cannot be determined."),
+  productCategory: text(120)
+    .nullable()
+    .describe("The kind of product, e.g. 'Mobile app', 'Subscription meal kit', 'B2B SaaS'. Null if unclear."),
   targetMarket: z.object({
     summary: text(800)
       .nullable()
@@ -121,6 +129,16 @@ export const BusinessIdeaAnalysisSchema = z.object({
     )
     .max(15)
     .describe("Beliefs the idea depends on that need validation, including anything you had to infer."),
+  weaknesses: z
+    .array(
+      z.object({
+        statement: text(400),
+        area: z.enum(["demand", "problem", "solution", "pricing", "competition", "execution", "other"]),
+        severity: z.enum(["low", "medium", "high"]),
+      }),
+    )
+    .max(10)
+    .describe("Potential weaknesses or risks in the idea as described. Grounded in the idea itself; no invented facts or statistics."),
   missingInformation: z
     .array(z.object({ field: z.enum(ANALYSIS_FIELDS), note: text(300) }))
     .max(12)
@@ -148,6 +166,11 @@ export type AnalysisRecord = {
   updated_at: string;
 };
 
+/** Analyses saved before productCategory and weaknesses existed get empty values. */
+export function withAnalysisDefaults(analysis: BusinessIdeaAnalysis): BusinessIdeaAnalysis {
+  return { ...analysis, productCategory: analysis.productCategory ?? null, weaknesses: analysis.weaknesses ?? [] };
+}
+
 export function currentAnalysis(record: Pick<AnalysisRecord, "analysis" | "edited_analysis">) {
-  return record.edited_analysis ?? record.analysis;
+  return withAnalysisDefaults(record.edited_analysis ?? record.analysis);
 }

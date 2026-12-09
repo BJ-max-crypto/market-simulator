@@ -60,9 +60,7 @@ create table public.simulation_run_items (
   -- Only customers in the simulation's population can be simulated, and the
   -- population can't be replaced underneath a run.
   foreign key (simulation_id, customer_id)
-    references public.population_selection_members (simulation_id, customer_id) on delete restrict,
-  foreign key (customer_id, population_id)
-    references public.customer_profiles (id, population_id) on delete restrict
+    references public.population_selection_members (simulation_id, customer_id) on delete restrict
 );
 
 create index simulation_run_items_queue_idx on public.simulation_run_items (run_id, status, position);
@@ -99,9 +97,7 @@ create table public.simulation_responses (
   -- At most one response per customer per simulation.
   unique (simulation_id, customer_id),
   foreign key (simulation_id, customer_id)
-    references public.simulation_run_items (simulation_id, customer_id) on delete cascade,
-  foreign key (customer_id, population_id)
-    references public.customer_profiles (id, population_id) on delete restrict
+    references public.simulation_run_items (simulation_id, customer_id) on delete cascade
 );
 
 create index simulation_responses_run_idx on public.simulation_responses (run_id);

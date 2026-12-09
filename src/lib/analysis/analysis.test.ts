@@ -6,6 +6,7 @@ import { BusinessIdeaAnalysisSchema, IdeaInputSchema, type BusinessIdeaAnalysis,
 const baseInput: IdeaInput = {
   productName: null,
   description: "A mobile app that plans healthy dinners from the food already in your fridge.",
+  problem: null,
   targetCustomer: null,
   proposedPricing: null,
   additionalContext: null,
@@ -16,6 +17,7 @@ function modelOutput(overrides: Partial<BusinessIdeaAnalysis> = {}): BusinessIde
     productName: "FridgeChef",
     productDescription: "An app that plans dinners from fridge contents.",
     industry: "Food tech",
+    productCategory: null,
     targetMarket: {
       summary: "Busy parents aged 30-45",
       basis: "stated",
@@ -36,6 +38,7 @@ function modelOutput(overrides: Partial<BusinessIdeaAnalysis> = {}): BusinessIde
     competitors: [{ name: "Mealime", type: "direct", rationale: "Meal planning app" }],
     researchQuestions: [{ question: "Would you scan your fridge weekly?", category: "demand" }],
     assumptions: [],
+    weaknesses: [],
     missingInformation: [],
     ...overrides,
   });

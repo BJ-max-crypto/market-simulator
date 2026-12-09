@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CustomerAttributeCatalog, CustomerProfile, CustomerRef } from "@/lib/customers/types";
-import { computeBreakdown } from "./breakdown";
+import { NOT_RECORDED, computeBreakdown } from "./breakdown";
 import { finalizePlannedCriteria, hasRequiredMix, normalizeShares, sanitizeFilter } from "./criteria";
 import { allocateQuotas, selectMembers, seededShuffle } from "./sampler";
 import type { Segment } from "./schema";
@@ -33,6 +33,7 @@ const catalog: CustomerAttributeCatalog = {
   interests: ["cooking", "fitness"],
   tech_adoption: ["innovator", "laggard"],
   price_sensitivity: ["high", "low", "medium"],
+  has_children: true,
 };
 
 describe("allocateQuotas", () => {
@@ -138,6 +139,27 @@ describe("criteria", () => {
     expect(warnings).toHaveLength(2);
   });
 
+  it("drops filters on attributes the customer database doesn't record", () => {
+    const imported: CustomerAttributeCatalog = {
+      ...catalog,
+      countries: [],
+      urbanicity: [],
+      employment_statuses: [],
+      tech_adoption: [],
+      has_children: false,
+    };
+    const warnings: string[] = [];
+    const filter = sanitizeFilter(
+      { ageMin: 65, hasChildren: true, urbanicity: ["rural"], employmentStatuses: ["retired"], techAdoption: ["laggard"] },
+      imported,
+      "Retirees",
+      warnings,
+    );
+    expect(filter).toEqual({ ageMin: 65 });
+    expect(warnings).toHaveLength(4);
+    expect(warnings.join(" ")).toMatch(/doesn't record children/);
+  });
+
   it("adds a baseline segment when a plan only targets likely buyers", () => {
     const { criteria, warnings } = finalizePlannedCriteria(
       { segments: [segment("buyers", "target", 1)], notes: null },
@@ -155,6 +177,7 @@ describe("computeBreakdown", () => {
     const profile = (id: string, age: number, gender: string, income: number): CustomerProfile => ({
       id,
       population_id: "pop-1",
+      customer_code: id,
       display_name: id,
       age,
       gender,
@@ -189,5 +212,25 @@ describe("computeBreakdown", () => {
     expect(breakdown.intent).toEqual([{ label: "target", count: 1 }, { label: "skeptic", count: 2 }]);
     expect(breakdown.age.map((e) => e.label)).toEqual(["16–24", "35–44", "65+"]);
     expect(breakdown.population).toEqual([{ label: "US adults", count: 3 }]);
+  });
+
+  it("labels attributes missing from a customer's record as not recorded", () => {
+    const sparse: CustomerProfile = {
+      id: "a", population_id: "pop-1", customer_code: "CUST-000001", display_name: "CUST-000001",
+      age: null, gender: "Female", country: null, region: "TX", city: "Austin", urbanicity: null,
+      occupation: "Teacher", industry: null, employment_status: null, annual_income: null,
+      education: null, household_size: null, has_children: null, interests: [], personal_values: [],
+      tech_adoption: null, price_sensitivity: "medium",
+    };
+    const breakdown = computeBreakdown(
+      [{ customer_id: "a", population_id: "pop-1", segment_key: "t", intent: "target", position: 0 }],
+      [sparse],
+      { segments: new Map(), populations: new Map() },
+    );
+    expect(breakdown.medianAge).toBeNull();
+    expect(breakdown.medianIncome).toBeNull();
+    expect(breakdown.age).toEqual([{ label: NOT_RECORDED, count: 1 }]);
+    expect(breakdown.hasChildren).toEqual([{ label: NOT_RECORDED, count: 1 }]);
+    expect(breakdown.region).toEqual([{ label: "TX", count: 1 }]);
   });
 });

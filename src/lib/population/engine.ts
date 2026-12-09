@@ -7,7 +7,7 @@ import {
   getCustomersByIds,
   retrieveMatchingCustomerRefs,
 } from "@/lib/customers/retrieval";
-import type { CustomerRef } from "@/lib/customers/types";
+import type { CustomerProfile, CustomerRef } from "@/lib/customers/types";
 import { computeBreakdown, type PopulationBreakdown } from "./breakdown";
 import { hasRequiredMix, normalizeShares, sanitizeFilter } from "./criteria";
 import { ALGORITHM_VERSION, BACKFILL_SEGMENT_KEY, generateSeed, selectMembers, type SelectedMember } from "./sampler";
@@ -17,7 +17,7 @@ import {
   type SelectionReport,
 } from "./schema";
 
-export type PoolFingerprint = { total_customers: number; latest_profile_at: string | null };
+export type PoolFingerprint = { total_customers: number; content_hash: string };
 
 export type SelectionRecord = {
   id: string;
@@ -44,16 +44,10 @@ export type SelectionMemberView = {
   population_id: string;
   segment_key: string;
   intent: SelectedMember["intent"];
-  profile: {
-    display_name: string;
-    age: number;
-    gender: string;
-    city: string;
-    region: string;
-    country: string;
-    occupation: string;
-    annual_income: number;
-  } | null;
+  profile: Pick<
+    CustomerProfile,
+    "display_name" | "age" | "gender" | "city" | "region" | "country" | "occupation" | "annual_income"
+  > | null;
 };
 
 type ComputedSelection = {
@@ -77,6 +71,9 @@ async function computeSelection(
   }
 
   const catalog = await getCustomerAttributeCatalog(supabase);
+  const knownPopulations = new Set(catalog.populations.map((p) => p.id));
+  const scope = criteria.populationIds?.length ? criteria.populationIds.filter((id) => knownPopulations.has(id)) : null;
+  if (scope && !scope.length) throw new ApiError(400, "invalid_request", "The selected customer population doesn't exist.");
   const warnings: string[] = [];
   const segments = normalizeShares(
     criteria.segments.map((segment) => ({
@@ -84,17 +81,18 @@ async function computeSelection(
       filter: sanitizeFilter(segment.filter, catalog, segment.label, warnings),
     })),
   );
-  const cleanCriteria: SelectionCriteria = { segments, notes: criteria.notes ?? null };
+  const cleanCriteria: SelectionCriteria = { segments, notes: criteria.notes ?? null, populationIds: scope };
 
   const [fingerprint, pools] = await Promise.all([
     getCustomerPoolFingerprint(supabase),
-    Promise.all(segments.map((s) => retrieveMatchingCustomerRefs(supabase, s.filter))),
+    // A chosen population applies to every segment without changing the saved segment filters.
+    Promise.all(segments.map((s) => retrieveMatchingCustomerRefs(supabase, scope ? { ...s.filter, populationIds: scope } : s.filter))),
   ]);
   const candidatesBySegment = new Map(segments.map((s, i) => [s.key, pools[i]]));
 
   let result = selectMembers({ segments, size, seed, candidatesBySegment, backfillPool: null });
   if (result.members.length < size) {
-    const everyone: CustomerRef[] = await retrieveMatchingCustomerRefs(supabase, {});
+    const everyone: CustomerRef[] = await retrieveMatchingCustomerRefs(supabase, scope ? { populationIds: scope } : {});
     result = selectMembers({ segments, size, seed, candidatesBySegment, backfillPool: everyone });
   }
   result.report.warnings.unshift(...warnings);
@@ -168,14 +166,14 @@ export async function getSelectionMembers(
 ): Promise<SelectionMemberView[]> {
   const { data, error } = await supabase
     .from("population_selection_members")
-    .select(
-      "position,customer_id,population_id,segment_key,intent,profile:customer_profiles(display_name,age,gender,city,region,country,occupation,annual_income)",
-    )
+    .select("position,customer_id,population_id,segment_key,intent")
     .eq("selection_id", selectionId)
     .order("position")
     .range(offset, offset + limit - 1);
   if (error) throw databaseError(error, "load selected customers");
-  return (data ?? []) as unknown as SelectionMemberView[];
+  const members = (data ?? []) as Omit<SelectionMemberView, "profile">[];
+  const profiles = new Map((await getCustomersByIds(supabase, members.map((m) => m.customer_id))).map((p) => [p.id, p]));
+  return members.map((m) => ({ ...m, profile: profiles.get(m.customer_id) ?? null }));
 }
 
 /**
@@ -201,7 +199,7 @@ export async function verifySelection(supabase: SupabaseClient, selection: Selec
   const matched = recomputedIds.filter((id) => storedSet.has(id)).length;
   const poolChanged =
     recomputed.fingerprint.total_customers !== selection.pool_fingerprint.total_customers ||
-    recomputed.fingerprint.latest_profile_at !== selection.pool_fingerprint.latest_profile_at;
+    recomputed.fingerprint.content_hash !== selection.pool_fingerprint.content_hash;
 
   return {
     reproducible:

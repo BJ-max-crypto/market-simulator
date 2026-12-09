@@ -1,53 +1,107 @@
--- Core schema: synthetic customer database, projects, simulations, and
--- business idea analyses.
+-- Core schema: the customer database, projects, simulations, and business
+-- idea analyses.
 
-create table public.populations (
-  id uuid primary key default gen_random_uuid(),
-  slug text not null unique,
-  name text not null,
-  description text,
-  created_at timestamptz not null default now()
-);
+-- The customer population is the user's CSV import in public.populations: one
+-- row per customer. The app never writes to it, alters it or adds policies to
+-- it. It is created here only when it doesn't exist yet, for local
+-- development, with the same columns as the import.
+do $$
+begin
+  if to_regclass('public.populations') is null then
+    create table public.populations (
+      customer_id text,
+      population_id text,
+      age bigint,
+      gender text,
+      location text,
+      occupation text,
+      education text,
+      annual_income text,
+      personality text,
+      "values" text,
+      motivations text,
+      interests text,
+      lifestyle text,
+      price_sensitivity text,
+      purchase_frequency text,
+      research_habits text,
+      pain_points text,
+      objections text,
+      brand_loyalty text,
+      preferred_channel text,
+      decision_speed text,
+      customer_summary text,
+      purchase_likelihood bigint,
+      product_interest bigint
+    );
+    alter table public.populations enable row level security;
+  end if;
+end;
+$$;
 
--- Synthetic customer profiles. `id` is the customer's permanent ID and never
--- changes once a profile is created.
-create table public.customer_profiles (
-  id uuid primary key default gen_random_uuid(),
-  population_id uuid not null references public.populations (id) on delete restrict,
-  display_name text not null,
-  age integer not null check (age between 16 and 100),
-  gender text not null,
-  country text not null,
-  region text not null,
-  city text not null,
-  urbanicity text not null check (urbanicity in ('urban', 'suburban', 'rural')),
-  occupation text not null,
-  industry text not null,
-  employment_status text not null,
-  annual_income integer not null check (annual_income >= 0),
-  education text not null,
-  household_size integer not null check (household_size >= 1),
-  has_children boolean not null,
-  interests text[] not null default '{}',
-  personal_values text[] not null default '{}',
-  tech_adoption text not null check (
-    tech_adoption in ('innovator', 'early_adopter', 'early_majority', 'late_majority', 'laggard')
-  ),
-  price_sensitivity text not null check (price_sensitivity in ('low', 'medium', 'high')),
-  bio text,
-  created_at timestamptz not null default now(),
-  -- Lets selection members reference (customer, population) as a pair so the
-  -- stored population ID can never drift from the profile's.
-  unique (id, population_id)
-);
+-- All imported rows form a single population. (The import's population_id is
+-- unique per row, so it identifies a row rather than a group.)
+create view public.customer_populations as
+select
+  '00000000-0000-4000-8000-000000000001'::uuid as id,
+  'imported-customers'::text as slug,
+  'Customer population'::text as name,
+  'Customer profiles imported into public.populations.'::text as description;
 
-create index customer_profiles_population_idx on public.customer_profiles (population_id);
-create index customer_profiles_age_idx on public.customer_profiles (age);
-create index customer_profiles_income_idx on public.customer_profiles (annual_income);
-create index customer_profiles_country_region_idx on public.customer_profiles (country, region);
-create index customer_profiles_occupation_idx on public.customer_profiles (occupation);
-create index customer_profiles_industry_idx on public.customer_profiles (industry);
-create index customer_profiles_interests_idx on public.customer_profiles using gin (interests);
+-- Read-only view of the import in the shape the app works with. `id` is a
+-- stable UUID derived from the import's customer_id, so it never changes for
+-- a customer. Attributes the import doesn't have are null rather than
+-- guessed. The import's own product_interest and purchase_likelihood scores
+-- are left out so they can't anchor simulated responses.
+--
+-- The view runs with its owner's privileges, so signed-in users can read the
+-- customers without any policy being added to the import itself.
+create view public.customer_profiles as
+select
+  md5('customer:' || p.customer_id)::uuid as id,
+  '00000000-0000-4000-8000-000000000001'::uuid as population_id,
+  p.customer_id as customer_code,
+  p.customer_id as display_name,
+  p.age::integer as age,
+  nullif(trim(p.gender), '') as gender,
+  null::text as country,
+  substring(trim(p.location) from '[,[:space:]]([A-Z]{2})$') as region,
+  nullif(regexp_replace(trim(p.location), '[,[:space:]]+[A-Z]{2}$', ''), '') as city,
+  null::text as urbanicity,
+  nullif(trim(p.occupation), '') as occupation,
+  null::text as industry,
+  null::text as employment_status,
+  case
+    when trim(p.annual_income) ~ '^\$?[0-9][0-9,]*(\.[0-9]+)?$'
+      then round(replace(replace(trim(p.annual_income), '$', ''), ',', '')::numeric)::integer
+  end as annual_income,
+  nullif(trim(p.education), '') as education,
+  null::integer as household_size,
+  null::boolean as has_children,
+  coalesce(
+    array(
+      select trim(i) from regexp_split_to_table(p.interests, '[,;]') as i where trim(i) <> ''
+    ),
+    '{}'
+  ) as interests,
+  case when nullif(trim(p."values"), '') is null then '{}'::text[] else array[trim(p."values")] end
+    as personal_values,
+  null::text as tech_adoption,
+  case when lower(trim(p.price_sensitivity)) in ('low', 'medium', 'high')
+    then lower(trim(p.price_sensitivity)) end as price_sensitivity,
+  nullif(trim(p.customer_summary), '') as bio,
+  nullif(trim(p.personality), '') as personality,
+  nullif(trim(p.motivations), '') as motivations,
+  nullif(trim(p.lifestyle), '') as lifestyle,
+  nullif(trim(p.pain_points), '') as pain_points,
+  nullif(trim(p.objections), '') as objections,
+  nullif(trim(p.purchase_frequency), '') as purchase_frequency,
+  nullif(trim(p.research_habits), '') as research_habits,
+  nullif(trim(p.brand_loyalty), '') as brand_loyalty,
+  nullif(trim(p.preferred_channel), '') as preferred_channel,
+  nullif(trim(p.decision_speed), '') as decision_speed
+from public.populations p
+where nullif(trim(p.customer_id), '') is not null;
 
 create table public.projects (
   id uuid primary key default gen_random_uuid(),
@@ -115,17 +169,13 @@ create trigger business_idea_analyses_set_updated_at before update on public.bus
   for each row execute function public.set_updated_at();
 
 -- Row level security
-alter table public.populations enable row level security;
-alter table public.customer_profiles enable row level security;
 alter table public.projects enable row level security;
 alter table public.simulations enable row level security;
 alter table public.business_idea_analyses enable row level security;
 
--- The synthetic customer database is shared, read-only reference data.
-create policy "Authenticated users can read populations"
-  on public.populations for select to authenticated using (true);
-create policy "Authenticated users can read customer profiles"
-  on public.customer_profiles for select to authenticated using (true);
+-- The customer database is shared, read-only reference data for signed-in users.
+revoke all on public.customer_profiles, public.customer_populations from anon, authenticated;
+grant select on public.customer_profiles, public.customer_populations to authenticated;
 
 create policy "Users manage their own projects"
   on public.projects for all to authenticated
@@ -171,21 +221,40 @@ as $$
       select jsonb_agg(jsonb_build_object('id', p.id, 'slug', p.slug, 'name', p.name,
         'customer_count', (select count(*) from public.customer_profiles c where c.population_id = p.id))
         order by p.name)
-      from public.populations p), '[]'::jsonb),
+      from public.customer_populations p), '[]'::jsonb),
     'age', (select jsonb_build_object('min', min(age), 'max', max(age)) from public.customer_profiles),
     'annual_income', (select jsonb_build_object('min', min(annual_income), 'max', max(annual_income)) from public.customer_profiles),
-    'genders', coalesce((select jsonb_agg(distinct gender order by gender) from public.customer_profiles), '[]'::jsonb),
-    'countries', coalesce((select jsonb_agg(distinct country order by country) from public.customer_profiles), '[]'::jsonb),
-    'regions', coalesce((select jsonb_agg(distinct region order by region) from public.customer_profiles), '[]'::jsonb),
-    'urbanicity', coalesce((select jsonb_agg(distinct urbanicity order by urbanicity) from public.customer_profiles), '[]'::jsonb),
-    'occupations', coalesce((select jsonb_agg(distinct occupation order by occupation) from public.customer_profiles), '[]'::jsonb),
-    'industries', coalesce((select jsonb_agg(distinct industry order by industry) from public.customer_profiles), '[]'::jsonb),
-    'employment_statuses', coalesce((select jsonb_agg(distinct employment_status order by employment_status) from public.customer_profiles), '[]'::jsonb),
-    'education_levels', coalesce((select jsonb_agg(distinct education order by education) from public.customer_profiles), '[]'::jsonb),
+    'genders', coalesce((select jsonb_agg(distinct gender order by gender) from public.customer_profiles where gender is not null), '[]'::jsonb),
+    'countries', coalesce((select jsonb_agg(distinct country order by country) from public.customer_profiles where country is not null), '[]'::jsonb),
+    'regions', coalesce((select jsonb_agg(distinct region order by region) from public.customer_profiles where region is not null), '[]'::jsonb),
+    'urbanicity', coalesce((select jsonb_agg(distinct urbanicity order by urbanicity) from public.customer_profiles where urbanicity is not null), '[]'::jsonb),
+    'occupations', coalesce((select jsonb_agg(distinct occupation order by occupation) from public.customer_profiles where occupation is not null), '[]'::jsonb),
+    'industries', coalesce((select jsonb_agg(distinct industry order by industry) from public.customer_profiles where industry is not null), '[]'::jsonb),
+    'employment_statuses', coalesce((select jsonb_agg(distinct employment_status order by employment_status) from public.customer_profiles where employment_status is not null), '[]'::jsonb),
+    'education_levels', coalesce((select jsonb_agg(distinct education order by education) from public.customer_profiles where education is not null), '[]'::jsonb),
     'interests', coalesce((select jsonb_agg(distinct i order by i) from public.customer_profiles, unnest(interests) as i), '[]'::jsonb),
-    'tech_adoption', coalesce((select jsonb_agg(distinct tech_adoption order by tech_adoption) from public.customer_profiles), '[]'::jsonb),
-    'price_sensitivity', coalesce((select jsonb_agg(distinct price_sensitivity order by price_sensitivity) from public.customer_profiles), '[]'::jsonb)
+    'tech_adoption', coalesce((select jsonb_agg(distinct tech_adoption order by tech_adoption) from public.customer_profiles where tech_adoption is not null), '[]'::jsonb),
+    'price_sensitivity', coalesce((select jsonb_agg(distinct price_sensitivity order by price_sensitivity) from public.customer_profiles where price_sensitivity is not null), '[]'::jsonb),
+    'has_children', (select count(*) > 0 from public.customer_profiles where has_children is not null)
   );
 $$;
+
+-- Identifies the exact state of the customer pool, so a reproduced selection
+-- can detect that the import changed since the original.
+create or replace function public.customer_pool_fingerprint()
+returns jsonb
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'total_customers', count(*),
+    'content_hash', md5(coalesce(string_agg(to_jsonb(c)::text, '|' order by c.id), ''))
+  )
+  from public.customer_profiles c;
+$$;
+
+grant execute on function public.customer_pool_fingerprint() to authenticated;
 
 grant execute on function public.customer_attribute_catalog() to authenticated;

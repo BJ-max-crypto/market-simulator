@@ -242,27 +242,29 @@ export function SegmentCard({
                 ))}
               </Select>
             </Field>
-            <Field label="Children" htmlFor={`${prefix}-children`}>
-              <Select
-                id={`${prefix}-children`}
-                value={f.hasChildren == null ? "" : String(f.hasChildren)}
-                onChange={(e) => setFilter({ hasChildren: e.target.value === "" ? null : e.target.value === "true" })}
-              >
-                <option value="">Any</option>
-                <option value="true">Has children</option>
-                <option value="false">No children</option>
-              </Select>
-            </Field>
+            {catalog.has_children && (
+              <Field label="Children" htmlFor={`${prefix}-children`}>
+                <Select
+                  id={`${prefix}-children`}
+                  value={f.hasChildren == null ? "" : String(f.hasChildren)}
+                  onChange={(e) => setFilter({ hasChildren: e.target.value === "" ? null : e.target.value === "true" })}
+                >
+                  <option value="">Any</option>
+                  <option value="true">Has children</option>
+                  <option value="false">No children</option>
+                </Select>
+              </Field>
+            )}
           </div>
           <Field label="Rationale" htmlFor={`${prefix}-rationale`}>
             <Textarea id={`${prefix}-rationale`} rows={2} maxLength={400} value={segment.rationale} onChange={(e) => onChange({ ...segment, rationale: e.target.value })} />
           </Field>
           <div className="grid gap-4 sm:grid-cols-4">
             <Field label="Min age" htmlFor={`${prefix}-age-min`}>
-              <NumberInput id={`${prefix}-age-min`} placeholder={String(catalog.age.min)} value={f.ageMin} onChange={(v) => setFilter({ ageMin: v })} />
+              <NumberInput id={`${prefix}-age-min`} placeholder={catalog.age.min != null ? String(catalog.age.min) : "Any"} value={f.ageMin} onChange={(v) => setFilter({ ageMin: v })} />
             </Field>
             <Field label="Max age" htmlFor={`${prefix}-age-max`}>
-              <NumberInput id={`${prefix}-age-max`} placeholder={String(catalog.age.max)} value={f.ageMax} onChange={(v) => setFilter({ ageMax: v })} />
+              <NumberInput id={`${prefix}-age-max`} placeholder={catalog.age.max != null ? String(catalog.age.max) : "Any"} value={f.ageMax} onChange={(v) => setFilter({ ageMax: v })} />
             </Field>
             <Field label="Min income" htmlFor={`${prefix}-income-min`}>
               <NumberInput id={`${prefix}-income-min`} placeholder="Any" value={f.incomeMin} onChange={(v) => setFilter({ incomeMin: v })} />
@@ -285,7 +287,7 @@ export function SegmentCard({
             }
           />
           <div className="grid gap-4 sm:grid-cols-2">
-            {LIST_FIELDS.map(({ key, label, options }) => (
+            {LIST_FIELDS.filter(({ options }) => options(catalog).length > 0).map(({ key, label, options }) => (
               <TokenPicker
                 key={key}
                 id={`${prefix}-${key}`}

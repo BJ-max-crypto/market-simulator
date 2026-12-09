@@ -47,9 +47,7 @@ create table public.population_selection_members (
   unique (simulation_id, customer_id),
   unique (selection_id, position),
   foreign key (selection_id, simulation_id)
-    references public.population_selections (id, simulation_id) on delete cascade,
-  foreign key (customer_id, population_id)
-    references public.customer_profiles (id, population_id) on delete restrict
+    references public.population_selections (id, simulation_id) on delete cascade
 );
 
 create index population_selection_members_customer_idx
@@ -148,6 +146,19 @@ begin
   );
 
   get diagnostics v_count = row_count;
+
+  -- customer_profiles is a view over the import, so it can't be a foreign key
+  -- target. Every member must still be an existing customer in its population.
+  if exists (
+    select 1 from public.population_selection_members m
+    where m.selection_id = v_selection_id
+      and not exists (
+        select 1 from public.customer_profiles c
+        where c.id = m.customer_id and c.population_id = m.population_id
+      )
+  ) then
+    raise exception 'Every selected customer must exist in the customer database' using errcode = '23503';
+  end if;
 
   update public.population_selections set selected_count = v_count where id = v_selection_id;
 

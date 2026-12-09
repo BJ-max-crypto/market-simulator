@@ -4,7 +4,7 @@ import { databaseError } from "@/lib/api";
 import type { CustomerAttributeCatalog, CustomerFilter, CustomerProfile, CustomerRef } from "./types";
 
 export const PROFILE_COLUMNS =
-  "id,population_id,display_name,age,gender,country,region,city,urbanicity,occupation,industry,employment_status,annual_income,education,household_size,has_children,interests,personal_values,tech_adoption,price_sensitivity";
+  "id,population_id,customer_code,display_name,age,gender,country,region,city,urbanicity,occupation,industry,employment_status,annual_income,education,household_size,has_children,interests,personal_values,tech_adoption,price_sensitivity";
 
 const PAGE_SIZE = 1000;
 
@@ -130,13 +130,11 @@ export async function getCustomerAttributeCatalog(
   return data as CustomerAttributeCatalog;
 }
 
-/** Identifies the state of the customer pool so reproductions can detect changes. */
-export async function getCustomerPoolFingerprint(supabase: SupabaseClient) {
-  const [{ count, error: countError }, { data: latest, error: latestError }] = await Promise.all([
-    supabase.from("customer_profiles").select("id", { count: "exact", head: true }),
-    supabase.from("customer_profiles").select("created_at").order("created_at", { ascending: false }).limit(1),
-  ]);
-  if (countError) throw databaseError(countError, "read the customer pool");
-  if (latestError) throw databaseError(latestError, "read the customer pool");
-  return { total_customers: count ?? 0, latest_profile_at: latest?.[0]?.created_at ?? null };
+/** Identifies the exact state of the customer pool so reproductions can detect changes. */
+export async function getCustomerPoolFingerprint(
+  supabase: SupabaseClient,
+): Promise<{ total_customers: number; content_hash: string }> {
+  const { data, error } = await supabase.rpc("customer_pool_fingerprint");
+  if (error) throw databaseError(error, "read the customer pool");
+  return data as { total_customers: number; content_hash: string };
 }

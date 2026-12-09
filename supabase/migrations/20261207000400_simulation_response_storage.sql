@@ -114,8 +114,8 @@ revoke all on public.simulation_responses from anon, authenticated;
 grant select on public.simulation_responses to authenticated;
 
 -- Customer profiles are shared, read-only reference data.
-revoke all on public.customer_profiles, public.populations from anon, authenticated;
-grant select on public.customer_profiles, public.populations to authenticated;
+revoke all on public.customer_profiles, public.customer_populations from anon, authenticated;
+grant select on public.customer_profiles, public.customer_populations to authenticated;
 
 -- SECURITY DEFINER so it can write responses, which callers cannot; it checks
 -- ownership and the lease itself. Stores the complete response and the

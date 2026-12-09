@@ -15,6 +15,7 @@ type Analysis = BusinessIdeaAnalysis;
 
 const FIELD_LABELS: Record<string, string> = {
   productName: "Product name",
+  productCategory: "Product category",
   productDescription: "Product description",
   industry: "Industry",
   targetMarket: "Target market",
@@ -157,13 +158,30 @@ export function AnalysisEditor({ record }: { record: AnalysisRecord }) {
         </Alert>
       )}
 
-      <details className="rounded-xl border border-border bg-surface px-5 py-3 text-sm">
+      <section aria-label="Extracted summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="analysis-summary">
+        {(
+          [
+            ["Product category", draft.productCategory],
+            ["Industry", draft.industry],
+            ["Target market", draft.targetMarket.summary],
+            ["Price", draft.proposedPricing.stated ? draft.proposedPricing.summary : null],
+          ] as const
+        ).map(([label, value]) => (
+          <div key={label} className="glass rounded-2xl px-4 py-3">
+            <p className="text-xs font-medium text-muted">{label}</p>
+            <p className="mt-1 line-clamp-2 text-sm font-medium">{value ?? <span className="text-amber-700">Unknown</span>}</p>
+          </div>
+        ))}
+      </section>
+
+      <details className="glass rounded-2xl px-5 py-3 text-sm">
         <summary className="cursor-pointer font-medium">What you submitted</summary>
         <dl className="mt-3 grid gap-3 text-muted sm:grid-cols-[10rem_1fr]">
           {(
             [
               ["Product name", input.productName],
               ["Business idea", input.description],
+              ["Problem", input.problem],
               ["Target customer", input.targetCustomer],
               ["Proposed pricing", input.proposedPricing],
               ["Additional context", input.additionalContext],
@@ -179,14 +197,17 @@ export function AnalysisEditor({ record }: { record: AnalysisRecord }) {
 
       <Card>
         <CardHeader title="Product" />
-        <div className="grid gap-5 p-5 sm:grid-cols-2">
+        <div className="grid gap-5 p-5 sm:grid-cols-3">
           <Field label={<>Product name <UnknownBadge value={draft.productName} /></>} htmlFor="productName" error={err("productName")}>
             <Input id="productName" value={draft.productName ?? ""} placeholder="Unknown" onChange={(e) => set("productName", nullable(e.target.value))} />
+          </Field>
+          <Field label={<>Product category <UnknownBadge value={draft.productCategory} /></>} htmlFor="productCategory" error={err("productCategory")}>
+            <Input id="productCategory" value={draft.productCategory ?? ""} placeholder="Unknown" onChange={(e) => set("productCategory", nullable(e.target.value))} />
           </Field>
           <Field label={<>Industry <UnknownBadge value={draft.industry} /></>} htmlFor="industry" error={err("industry")}>
             <Input id="industry" value={draft.industry ?? ""} placeholder="Unknown" onChange={(e) => set("industry", nullable(e.target.value))} />
           </Field>
-          <Field label="Product description" htmlFor="productDescription" error={err("productDescription")} className="sm:col-span-2">
+          <Field label="Product description" htmlFor="productDescription" error={err("productDescription")} className="sm:col-span-3">
             <Textarea id="productDescription" rows={3} invalid={!!err("productDescription")} value={draft.productDescription} onChange={(e) => set("productDescription", e.target.value)} />
           </Field>
         </div>
@@ -363,10 +384,26 @@ export function AnalysisEditor({ record }: { record: AnalysisRecord }) {
             </Select>
           </Field>
         </div>
+        <div className="border-t border-border px-5 py-4">
+          <p className="text-xs font-medium text-muted">Pricing assumptions</p>
+          {draft.assumptions.some((a) => a.category === "pricing") ? (
+            <ul className="mt-2 list-disc space-y-1 pl-4 text-sm" data-testid="pricing-assumptions">
+              {draft.assumptions
+                .filter((a) => a.category === "pricing")
+                .map((a, i) => (
+                  <li key={i}>
+                    {a.statement} <span className="text-xs text-muted">({a.risk} risk)</span>
+                  </li>
+                ))}
+            </ul>
+          ) : (
+            <p className="mt-1 text-sm text-muted">None identified. Add one under Assumptions with the Pricing category.</p>
+          )}
+        </div>
       </Card>
 
       <ListSection
-        title="Features"
+        title="Key features"
         items={draft.features}
         onChange={(v) => set("features", v)}
         empty="No features listed."
@@ -404,8 +441,8 @@ export function AnalysisEditor({ record }: { record: AnalysisRecord }) {
       />
 
       <ListSection
-        title="Research questions"
-        description="What the customer simulation should answer."
+        title="Questions customers should evaluate"
+        description="Every simulated customer answers these."
         items={draft.researchQuestions}
         onChange={(v) => set("researchQuestions", v)}
         empty="No research questions."
@@ -453,7 +490,35 @@ export function AnalysisEditor({ record }: { record: AnalysisRecord }) {
         )}
       />
 
-      <div className="sticky bottom-0 -mx-4 border-t border-border bg-background/90 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
+      <ListSection
+        title="Potential weaknesses"
+        description="Risks in the idea itself, before any customer feedback."
+        items={draft.weaknesses}
+        onChange={(v) => set("weaknesses", v)}
+        empty="No weaknesses identified."
+        addLabel="Add weakness"
+        max={10}
+        make={() => ({ statement: "", area: "other" as const, severity: "medium" as const })}
+        render={(item, update, i) => (
+          <div className="grid gap-3 sm:grid-cols-[1fr_9rem_8rem]">
+            <Input aria-label={`Weakness ${i + 1}`} placeholder="Weakness" invalid={!!err(`weaknesses.${i}.statement`)} value={item.statement} onChange={(e) => update({ statement: e.target.value })} />
+            <Select aria-label={`Weakness ${i + 1} area`} value={item.area} onChange={(e) => update({ area: e.target.value as typeof item.area })}>
+              {["demand", "problem", "solution", "pricing", "competition", "execution", "other"].map((c) => (
+                <option key={c} value={c}>
+                  {c[0].toUpperCase() + c.slice(1)}
+                </option>
+              ))}
+            </Select>
+            <Select aria-label={`Weakness ${i + 1} severity`} value={item.severity} onChange={(e) => update({ severity: e.target.value as typeof item.severity })}>
+              <option value="low">Low severity</option>
+              <option value="medium">Medium severity</option>
+              <option value="high">High severity</option>
+            </Select>
+          </div>
+        )}
+      />
+
+      <div className="glass sticky bottom-3 z-10 rounded-2xl px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-h-5 text-sm">
             {status ? (

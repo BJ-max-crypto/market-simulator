@@ -72,7 +72,10 @@ test.describe("business idea analyzer", () => {
     await clickVisibly(page.getByRole("button", { name: "Analyze idea" }));
     await expect(page.getByText("Describe your idea in at least 30 characters.")).toBeVisible();
 
-    await fillVisibly(page.getByLabel("Business idea"), "Supercalifragilisticexpialidocious mealplanning");
+    await expect(page.getByText("Give your idea a name.")).toBeVisible();
+    await expect(page.getByText("Enter a proposed price, e.g. $9.99/month.")).toBeVisible();
+
+    await fillVisibly(page.getByLabel("Business description"), "Supercalifragilisticexpialidocious mealplanning");
     await clickVisibly(page.getByRole("button", { name: "Analyze idea" }));
     await expect(page.getByText("Describe your idea in at least a full sentence.")).toBeVisible();
 
@@ -93,8 +96,11 @@ test.describe("business idea analyzer", () => {
 
   test("shows AI errors, keeps the input, and saves nothing", async ({ page }) => {
     await openNewIdea(page);
-    await fillVisibly(page.getByLabel("Business idea"), IDEA);
-    await fillVisibly(page.getByLabel("Proposed pricing"), "$9.99/month");
+    await fillVisibly(page.getByLabel("Business name"), "FridgeChef");
+    await fillVisibly(page.getByLabel("Business description"), IDEA);
+    await fillVisibly(page.getByLabel("Problem being solved"), "Deciding what to cook every night takes time.");
+    await fillVisibly(page.getByLabel("Target customer"), "Busy parents");
+    await fillVisibly(page.getByLabel("Proposed price"), "$9.99/month");
 
     const cases: { mode: "error_500" | "rate_limit" | "auth_error" | "invalid_output"; message: RegExp }[] = [
       { mode: "error_500", message: /The AI service returned an error/ },
@@ -112,8 +118,8 @@ test.describe("business idea analyzer", () => {
       await expect(alert).toBeVisible();
       await expect(alert).toContainText(c.message);
       await expect(alert).toContainText("Your input has been kept.");
-      await expect(page.getByLabel("Business idea")).toHaveValue(IDEA);
-      await expect(page.getByLabel("Proposed pricing")).toHaveValue("$9.99/month");
+      await expect(page.getByLabel("Business description")).toHaveValue(IDEA);
+      await expect(page.getByLabel("Proposed price")).toHaveValue("$9.99/month");
       const code = (await res.json()).error.code;
       expect(code).toBe(
         { error_500: "ai_unavailable", rate_limit: "ai_rate_limited", auth_error: "ai_not_configured", invalid_output: "ai_invalid_output" }[c.mode],
@@ -126,12 +132,11 @@ test.describe("business idea analyzer", () => {
   });
 
   test("flags missing information instead of inventing it", async ({ page }) => {
-    await openNewIdea(page);
-    await fillVisibly(page.getByLabel("Business idea"), IDEA);
-    await clickVisibly(page.getByRole("button", { name: "Analyze idea" }));
-    await expect(page.getByText("Analyzing your idea.")).toBeVisible();
-    await expect(page).toHaveURL(/\/simulations\/[0-9a-f-]{36}\/analysis$/, { timeout: 60_000 });
-    state.missingInfoSimulationId = page.url().split("/").at(-2);
+    // The form requires name, problem, customer and price, but the API accepts a bare description, so the guard is still tested.
+    const res = await page.request.post("/api/analyses", { data: { projectId: state.projectId, input: { description: IDEA } } });
+    expect(res.status()).toBe(201);
+    state.missingInfoSimulationId = (await res.json()).simulationId;
+    await page.goto(`/simulations/${state.missingInfoSimulationId}/analysis`);
 
     const missing = page.getByRole("status").filter({ hasText: "Some information wasn't provided" });
     await expect(missing).toBeVisible();
@@ -157,9 +162,10 @@ test.describe("business idea analyzer", () => {
 
   test("successful analysis can be edited, saved and confirmed", async ({ page }) => {
     await openNewIdea(page);
-    await fillVisibly(page.getByLabel("Business idea"), IDEA);
-    await fillVisibly(page.getByLabel("Product name"), "FridgeChef");
-    await fillVisibly(page.getByLabel("Proposed pricing"), "$9.99/month");
+    await fillVisibly(page.getByLabel("Business description"), IDEA);
+    await fillVisibly(page.getByLabel("Business name"), "FridgeChef");
+    await fillVisibly(page.getByLabel("Problem being solved"), "Deciding what to cook every night takes time, and food goes to waste.");
+    await fillVisibly(page.getByLabel("Proposed price"), "$9.99/month");
     await fillVisibly(page.getByLabel("Target customer"), "Busy parents in US suburbs who cook most nights");
     await fillVisibly(page.getByLabel("Additional context"), "Pre-launch, two founders.");
     await clickVisibly(page.getByRole("button", { name: "Analyze idea" }));
@@ -198,7 +204,8 @@ test.describe("business idea analyzer", () => {
     await clickVisibly(page.getByRole("button", { name: "Confirm and select customers" }));
     await expect(page).toHaveURL(new RegExp(`/simulations/${state.simulationId}/population$`));
     expect(sqlValue(`select status from public.business_idea_analyses where id = '${state.analysisId}'`)).toBe("confirmed");
-    await expect(page.getByText("Choosing customer segments from your analysis…")).toBeVisible();
+    // The customer database has a single population, so selection starts without a picker.
+    await expect(page.getByRole("heading", { name: "Choose a customer population" })).toHaveCount(0);
     await expect(page.getByTestId("selected-count")).toContainText("100", { timeout: 60_000 });
     // The planner proposed an occupation that doesn't exist in the customer database; it was dropped, not used.
     await expect(page.getByText(/Astronaut/).first()).toBeVisible();
@@ -233,8 +240,12 @@ test.describe("population selection", () => {
     const breakdown = page.getByText("Demographic breakdown");
     await point(breakdown);
     await expect(page.getByText(/^100 customers · median age \d+/)).toBeVisible();
-    for (const group of ["Purchase likelihood", "Age", "Country", "Annual income", "Occupation", "Source population"]) {
+    for (const group of ["Purchase likelihood", "Age", "Region", "Annual income", "Occupation", "Price sensitivity", "Source population"]) {
       await expect(page.getByText(group, { exact: true }).first()).toBeVisible();
+    }
+    // Attributes the imported customer table doesn't record are left out rather than shown as empty bars.
+    for (const group of ["Country", "Industry", "Children"]) {
+      await expect(page.getByText(group, { exact: true })).toHaveCount(0);
     }
     await page.waitForTimeout(800);
     await expect(page.getByTestId("members-table").locator("tbody tr")).toHaveCount(50);
@@ -250,7 +261,7 @@ test.describe("population selection", () => {
     );
     expect(counts).toEqual(["100", "100", "0", expect.any(String), "t"]);
     expect(Number(counts[3])).toBeGreaterThanOrEqual(3);
-    expect(sqlValue(`select count(*) from public.customer_profiles`)).toBe("3000");
+    expect(sqlValue(`select count(*) from public.customer_profiles`)).toBe("1200");
     const [sel] = sql(
       `select requested_size, selected_count, algorithm_version, jsonb_array_length(criteria->'segments'), status, revision
        from public.population_selections where simulation_id = '${sid}'`,

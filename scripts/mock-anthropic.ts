@@ -6,9 +6,10 @@
  * Control endpoints:
  *   POST /__mock/scenario {
  *     "mode": "ok" | "error_500" | "rate_limit" | "auth_error" | "invalid_output",
- *     "failFor": { "names": ["Customer Name"], "kind": "error" | "invalid" },  // customer simulation only
+ *     "failFor": { "names": ["<text from the customer's profile>"], "kind": "error" | "invalid" },  // customer simulation only
  *     "flakyEvery": 4,     // every 4th customer call returns invalid output once
- *     "delayMs": 400       // latency per call
+ *     "delayMs": 400,      // latency per call
+ *     "inventNumbers": true // the first report narrative cites a statistic that isn't in the data
  *   }
  *   GET  /__mock/requests   recorded request summaries
  *   POST /__mock/reset
@@ -27,6 +28,7 @@ let failFor: { names: string[]; kind: "error" | "invalid" } | null = null;
 let flakyEvery = 0;
 let delayMs = 400;
 let customerCalls = 0;
+let inventNumbers = false;
 const requests: { tool: string | null; apiKeyPresent: boolean; mode: Mode; customer: string | null; at: string }[] = [];
 
 function send(res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) {
@@ -51,11 +53,13 @@ function analysisFor(prompt: string) {
   const targetCustomer = tag(prompt, "target_customer");
   const pricing = tag(prompt, "proposed_pricing");
   const productName = tag(prompt, "product_name");
+  const problem = tag(prompt, "problem");
   const mentionsMeals = /meal|dinner|recipe|cook|fridge|grocer/i.test(description);
   const amountMatch = pricing?.match(/(\d+(?:\.\d+)?)/);
 
   return {
     productName: productName ?? "MealMate",
+    productCategory: mentionsMeals ? "Meal planning app" : "Consumer software",
     productDescription: description.length > 300 ? `${description.slice(0, 297)}...` : description,
     industry: mentionsMeals ? "Food technology" : null,
     targetMarket: {
@@ -65,7 +69,7 @@ function analysisFor(prompt: string) {
         ? [{ name: "Primary customer", description: targetCustomer, basis: "stated" }]
         : [{ name: "Home cooks", description: "People who cook at home several nights a week", basis: "stated" }],
     },
-    customerProblem: mentionsMeals ? "Deciding what to cook each night takes time and leads to food waste." : null,
+    customerProblem: problem ?? (mentionsMeals ? "Deciding what to cook each night takes time and leads to food waste." : null),
     proposedSolution: description ? "The product described by the founder." : null,
     valueProposition: mentionsMeals ? "Less time planning and less food thrown away." : null,
     proposedPricing: pricing
@@ -107,7 +111,110 @@ function analysisFor(prompt: string) {
       { statement: "People are willing to log what is in their fridge.", category: "solution", risk: "high" },
       { statement: "Food waste is a meaningful motivator.", category: "problem", risk: "medium" },
     ],
+    weaknesses: [
+      { statement: "Keeping a fridge inventory current is ongoing effort that many people will abandon.", area: "solution", severity: "high" },
+      { statement: "Free meal-planning apps and recipe sites already cover much of this.", area: "competition", severity: "medium" },
+    ],
     missingInformation: [],
+  };
+}
+
+type JsonSchema = { properties?: Record<string, JsonSchema>; items?: JsonSchema; enum?: string[] };
+
+function reportThemes() {
+  return {
+    motivation_themes: [
+      { label: "Saves time on weekly meal planning", description: "Wants dinners planned without the nightly decision." },
+      { label: "Supports health and nutrition goals", description: "Sees it as a way to eat better or plan for fitness." },
+      { label: "Cuts food waste", description: "Wants to use up what is already in the fridge." },
+    ],
+    objection_themes: [
+      { label: "Subscription cost", description: "Doesn't want another monthly payment or finds the price high." },
+      { label: "Not comfortable relying on an app", description: "Prefers existing habits over an app." },
+      { label: "Not a problem they have", description: "Doesn't struggle with deciding what to cook." },
+      { label: "Wants to try before paying", description: "Would need a trial before committing." },
+    ],
+  };
+}
+
+function themeAssignments(prompt: string, schema: JsonSchema | undefined) {
+  const item = schema?.properties?.assignments?.items?.properties ?? {};
+  const refs = item.ref?.enum ?? [];
+  const motivationIds = new Set(item.motivation?.enum ?? []);
+  const objectionIds = new Set(item.objections?.items?.enum ?? []);
+  const pick = (ids: Set<string>, id: string) => (ids.has(id) ? id : null);
+  return {
+    assignments: refs.map((ref) => {
+      const line = prompt.match(new RegExp(`^${ref} \\[.*$`, "m"))?.[0] ?? "";
+      const [motivationPart, objectionPart = ""] = line.split(" | objections: ");
+      const motivation =
+        /cooking|parenting/.test(motivationPart) ? "M1" : /nutrition|wellness|fitness/.test(motivationPart) ? "M2" : /sustainability/.test(motivationPart) ? "M3" : "none";
+      const objections = [
+        /dollar|subscription/.test(objectionPart) ? "O1" : null,
+        /comfortable relying on an app/.test(objectionPart) ? "O2" : null,
+        /isn't really a problem/.test(objectionPart) ? "O3" : null,
+        /try it before paying/.test(objectionPart) ? "O4" : null,
+      ].filter((id): id is string => !!id && objectionIds.has(id));
+      return { ref, motivation: pick(motivationIds, motivation) ?? "none", objections };
+    }),
+  };
+}
+
+function researchReport(prompt: string, schema: JsonSchema | undefined, invent: boolean) {
+  const stats = JSON.parse(tag(prompt, "statistics") ?? "{}");
+  const themes = JSON.parse(tag(prompt, "themes") ?? "{}");
+  const segmentKeys = schema?.properties?.segment_insights?.items?.properties?.segment?.enum ?? [];
+  const pct = (share: number) => `${Math.round(share * 100)}%`;
+  const topMotivation = themes.motivations?.[0];
+  const topObjection = themes.objections?.[0];
+  const topFeature = stats.features?.[0];
+  const segments: { key: string; label: string; avgInterest: number; likelyBuyerShare: number }[] = stats.segments ?? [];
+  const best = [...segments].sort((a, b) => b.avgInterest - a.avgInterest)[0];
+  const worst = [...segments].sort((a, b) => a.avgInterest - b.avgInterest)[0];
+  const verdict =
+    stats.likelyBuyerShare >= 0.5 ? "strong_signal" : stats.likelyBuyerShare >= 0.3 ? "promising" : stats.likelyBuyerShare >= 0.15 ? "mixed" : "weak_signal";
+  const tooExpensive = stats.priceReaction?.find((p: { key: string }) => p.key === "too_expensive");
+  return {
+    headline: `${pct(stats.interestedShare)} of simulated customers showed strong interest, led by ${best?.label ?? "the target segment"}.`,
+    executive_summary: invent
+      ? `Across ${stats.responseCount} simulated customers, 1,234,567 households would subscribe, a market worth 987,654,321 dollars.`
+      : `Across ${stats.responseCount} simulated customers, average interest was ${stats.interest.mean} and average purchase likelihood was ${stats.likelihood.mean}. Interest is concentrated in ${best?.label ?? "one segment"}, while ${worst?.label ?? "other segments"} remained unconvinced.`,
+    overall_interest: `${stats.interestedCount} simulated customers scored interest of ${stats.thresholds.interested} or more, and ${stats.likelyBuyerCount} (${pct(stats.likelyBuyerShare)}) were likely buyers.`,
+    segment_insights: segments
+      .filter((s) => segmentKeys.includes(s.key))
+      .map((s) => ({ segment: s.key, insight: `${s.label} averaged ${s.avgInterest} interest; ${pct(s.likelyBuyerShare)} were likely buyers.` })),
+    motivations_insight: topMotivation
+      ? `The most common motivation was "${topMotivation.label}", mentioned by ${topMotivation.count} simulated customers.`
+      : "No clear motivation theme emerged.",
+    objections_insight: topObjection
+      ? `"${topObjection.label}" was the leading objection, raised by ${topObjection.count} simulated customers.`
+      : "Few objections were raised.",
+    pricing_feedback: tooExpensive
+      ? `${tooExpensive.count} simulated customers (${pct(tooExpensive.share)}) found the price too expensive; price-sensitive profiles pushed back hardest.`
+      : "Simulated customers did not object strongly to the price.",
+    feature_insights: topFeature
+      ? `${topFeature.feature} was the most requested feature, rated must-have by ${topFeature.mustHave} simulated customers.`
+      : "No feature stood out.",
+    weaknesses: [
+      {
+        title: topObjection?.label ?? "Limited appeal outside the target segment",
+        detail: "This objection appeared across several segments and would need to be addressed in positioning.",
+        evidence: topObjection ? `Raised by ${topObjection.count} simulated customers.` : `Average interest ${stats.interest.mean}.`,
+      },
+    ],
+    opportunities: [
+      {
+        title: `Lead with ${best?.label ?? "the strongest segment"}`,
+        detail: "Focus early marketing and interviews on the segment with the highest simulated interest.",
+        evidence: best ? `${best.label} averaged ${best.avgInterest} interest.` : "Highest segment interest.",
+      },
+    ],
+    final_assessment: {
+      verdict,
+      summary: "The simulation suggests where to look next, but it is not evidence of real demand.",
+      next_steps: ["Interview real people from the strongest segment.", "Run a landing-page test with the proposed price."],
+      confidence_note: "These are AI-simulated reactions from synthetic profiles. Real customers may behave differently.",
+    },
   };
 }
 
@@ -136,7 +243,7 @@ function populationPlan() {
         intent: "skeptic",
         rationale: "Retirees with low tech adoption are unlikely to keep an app inventory current.",
         share: 0.2,
-        filter: { employmentStatuses: ["retired"], techAdoption: ["late_majority", "laggard"] },
+        filter: { ageMin: 65, employmentStatuses: ["retired"], techAdoption: ["late_majority", "laggard"] },
       },
       {
         key: "price-sensitive-students",
@@ -144,7 +251,7 @@ function populationPlan() {
         intent: "skeptic",
         rationale: "Students with tight budgets may reject a subscription.",
         share: 0.15,
-        filter: { employmentStatuses: ["student"], priceSensitivity: ["high"] },
+        filter: { occupations: ["Student"], priceSensitivity: ["high"] },
       },
     ],
     notes: "Mock plan",
@@ -166,21 +273,23 @@ const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
 
 /** A plausible reaction derived from the profile, so results vary by customer like a real model's would. */
 function customerResponse(prompt: string, system: string, schema: Record<string, unknown> | undefined) {
-  const name = profileField(prompt, "display name") ?? "Customer";
+  const name = profileField(prompt, "occupation") ?? "Customer";
+  const summary = profileField(prompt, "bio") ?? prompt;
   const age = Number(profileField(prompt, "age") ?? 40);
   const interests = (profileField(prompt, "interests") ?? "").split(", ");
   const tech = profileField(prompt, "tech adoption") ?? "early_majority";
   const priceSensitivity = profileField(prompt, "price sensitivity") ?? "medium";
-  const hasChildren = profileField(prompt, "has children") === "yes";
+  const hasChildren =
+    profileField(prompt, "has children") === "yes" || /children/i.test(profileField(prompt, "lifestyle") ?? "");
   const relevant = interests.filter((i) => ["cooking", "nutrition", "parenting", "wellness", "fitness", "sustainability"].includes(i));
   const priced = !system.includes("No price has been set");
 
-  let interest = 25 + relevant.length * 14 + (hasChildren ? 12 : 0) + (hash(name) - 0.5) * 24;
+  let interest = 25 + relevant.length * 14 + (hasChildren ? 12 : 0) + (hash(summary) - 0.5) * 24;
   interest += { innovator: 15, early_adopter: 10, early_majority: 0, late_majority: -12, laggard: -22 }[tech] ?? 0;
   if (age >= 65) interest -= 10;
   if (priceSensitivity === "high") interest -= 8;
   const productInterest = clamp(interest);
-  const likelihood = clamp(productInterest * 0.65 - (priceSensitivity === "high" ? 12 : 0) - (priced ? 0 : 5));
+  const likelihood = clamp(productInterest * 0.9 - (priceSensitivity === "high" ? 12 : 0) - (priced ? 0 : 5) - 4);
   const sentiment =
     productInterest >= 75 ? "very_positive" : productInterest >= 55 ? "positive" : productInterest >= 35 ? "neutral" : productInterest >= 15 ? "negative" : "very_negative";
 
@@ -230,7 +339,7 @@ function customerResponse(prompt: string, system: string, schema: Record<string,
             ? "It's a nice idea, but I'm not sure I'd stick with it."
             : "Not for me. I don't see myself using this.",
     },
-    reasoning: `${name} is ${age}, ${tech.replace("_", " ")} with technology, has ${priceSensitivity} price sensitivity, ${hasChildren ? "has children" : "has no children"}, and ${relevant.length ? `is interested in ${relevant.join(", ")}` : "has no related interests"}.`,
+    reasoning: `This ${name.toLowerCase()} is ${age}, ${tech.replace("_", " ")} with technology, has ${priceSensitivity} price sensitivity, ${hasChildren ? "has children" : "has no children"}, and ${relevant.length ? `is interested in ${relevant.join(", ")}` : "has no related interests"}.`,
     research_answers: questionIds.map((question_id) => ({
       question_id,
       answer: productInterest >= 50 ? "Yes, I could see myself doing that." : "Probably not; it's not a priority for me.",
@@ -247,7 +356,8 @@ const server = createServer(async (req, res) => {
     failFor = body.failFor ?? null;
     flakyEvery = body.flakyEvery ?? 0;
     delayMs = body.delayMs ?? 400;
-    return send(res, 200, { mode, failFor, flakyEvery, delayMs });
+    inventNumbers = body.inventNumbers ?? false;
+    return send(res, 200, { mode, failFor, flakyEvery, delayMs, inventNumbers });
   }
   if (url.pathname === "/__mock/requests") return send(res, 200, { requests });
   if (url.pathname === "/__mock/reset" && req.method === "POST") {
@@ -256,6 +366,7 @@ const server = createServer(async (req, res) => {
     flakyEvery = 0;
     delayMs = 400;
     customerCalls = 0;
+    inventNumbers = false;
     requests.length = 0;
     return send(res, 200, { ok: true });
   }
@@ -268,8 +379,9 @@ const server = createServer(async (req, res) => {
   const toolName: string | null = body.tool_choice?.name ?? body.tools?.[0]?.name ?? null;
   const firstUser = body.messages?.find((m: { role: string }) => m.role === "user");
   const prompt = typeof firstUser?.content === "string" ? firstUser.content : "";
-  const customer = toolName === "record_customer_response" ? profileField(prompt, "display name") : null;
-  requests.push({ tool: toolName, apiKeyPresent: !!req.headers["x-api-key"], mode, customer, at: new Date().toISOString() });
+  const failing =
+    toolName === "record_customer_response" && failFor ? failFor.names.some((text) => prompt.includes(text)) : false;
+  requests.push({ tool: toolName, apiKeyPresent: !!req.headers["x-api-key"], mode, customer: toolName === "record_customer_response" ? profileField(prompt, "bio") : null, at: new Date().toISOString() });
 
   if (mode === "auth_error") {
     return send(res, 401, { type: "error", error: { type: "authentication_error", message: "invalid x-api-key" } });
@@ -285,14 +397,14 @@ const server = createServer(async (req, res) => {
   if (toolName === "record_customer_response") {
     await new Promise((r) => setTimeout(r, delayMs));
     customerCalls += 1;
-    if (customer && failFor?.names.includes(customer) && failFor.kind === "error") {
+    if (failing && failFor?.kind === "error") {
       return send(res, 500, { type: "error", error: { type: "api_error", message: "Internal server error" } });
     }
     const system = Array.isArray(body.system) ? body.system.map((b: { text: string }) => b.text).join("\n") : String(body.system ?? "");
     const response = customerResponse(prompt, system, body.tools?.[0]?.input_schema);
     const invalid =
       mode === "invalid_output" ||
-      (customer && failFor?.names.includes(customer) && failFor.kind === "invalid") ||
+      (failing && failFor?.kind === "invalid") ||
       (flakyEvery > 0 && customerCalls % flakyEvery === 0 && body.messages.length === 1);
     input = invalid ? { ...response, product_interest: 150, research_answers: [] } : response;
   } else if (mode === "invalid_output") {
@@ -301,6 +413,12 @@ const server = createServer(async (req, res) => {
     input = analysisFor(prompt);
   } else if (toolName === "record_population_plan") {
     input = populationPlan();
+  } else if (toolName === "record_report_themes") {
+    input = reportThemes();
+  } else if (toolName === "record_theme_assignments") {
+    input = themeAssignments(prompt, body.tools?.[0]?.input_schema);
+  } else if (toolName === "record_research_report") {
+    input = researchReport(prompt, body.tools?.[0]?.input_schema, inventNumbers && body.messages.length === 1);
   } else {
     input = {};
   }

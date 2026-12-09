@@ -2,7 +2,11 @@
  * Generates supabase/seed.sql: a deterministic synthetic customer database for
  * local development. Run with `npm run seed:generate`.
  *
- * The same script always produces the same profiles and permanent IDs, so a
+ * Rows go into public.populations with the same 24 text-heavy columns as the
+ * production CSV import (one row per customer), so local development reads
+ * customers through the same customer_profiles view as production.
+ *
+ * The same script always produces the same profiles and customer IDs, so a
  * fresh `supabase db reset` yields identical data on every machine.
  */
 import { writeFileSync } from "node:fs";
@@ -37,14 +41,6 @@ function sample<T>(items: readonly T[], count: number): T[] {
   while (out.length < count && pool.length) out.push(pool.splice(Math.floor(rand() * pool.length), 1)[0]);
   return out;
 }
-function uuid(): string {
-  const hex = Array.from({ length: 32 }, () => Math.floor(rand() * 16).toString(16));
-  hex[12] = "4";
-  hex[16] = ((parseInt(hex[16], 16) & 0x3) | 0x8).toString(16);
-  const h = hex.join("");
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
-}
-
 type Occupation = {
   title: string;
   industry: string;
@@ -112,20 +108,9 @@ const VALUES = [
   "simplicity", "adventure",
 ] as const;
 
-const FIRST_NAMES = {
-  female: ["Olivia", "Emma", "Ava", "Sophia", "Mia", "Amelia", "Harper", "Ella", "Grace", "Chloe", "Priya", "Aisha", "Mei", "Lucia", "Fatima", "Hannah", "Zoe", "Nora", "Isla", "Maya"],
-  male: ["Liam", "Noah", "Oliver", "James", "Elijah", "Lucas", "Henry", "Mateo", "Ethan", "Jack", "Arjun", "Omar", "Wei", "Diego", "Kwame", "Samuel", "Leo", "Owen", "Ryan", "Daniel"],
-  "non-binary": ["Alex", "Jordan", "Taylor", "Riley", "Casey", "Morgan", "Quinn", "Avery", "Rowan", "Sage"],
-} as const;
-const LAST_NAMES = ["Smith", "Johnson", "Williams", "Brown", "Jones", "Garcia", "Miller", "Davis", "Martinez", "Lopez", "Wilson", "Anderson", "Taylor", "Thomas", "Moore", "Patel", "Nguyen", "Kim", "Chen", "Singh", "Okafor", "Murphy", "O'Brien", "Campbell", "Walker", "Roberts", "Evans", "Hughes", "Tremblay", "Roy", "Gagnon", "Wright"];
-
-type Place = { region: string; cities: [string, "urban" | "suburban" | "rural"][]; weight: number };
+type Place = { region: string; code: string; cities: [string, "urban" | "suburban" | "rural"][]; weight: number };
 type PopulationDef = {
-  id: string;
-  slug: string;
   name: string;
-  description: string;
-  country: string;
   count: number;
   incomeScale: number;
   places: Place[];
@@ -133,56 +118,20 @@ type PopulationDef = {
 
 const POPULATIONS: PopulationDef[] = [
   {
-    id: "7f6c1b0e-3d55-4a51-9f0a-1a2b3c4d5e01",
-    slug: "us-adults",
     name: "United States adults",
-    description: "Adults aged 16+ across US regions, urban and rural.",
-    country: "United States",
-    count: 1800,
+    count: 1200,
     incomeScale: 1,
     places: [
-      { region: "California", weight: 12, cities: [["Los Angeles", "urban"], ["San Francisco", "urban"], ["San Diego", "urban"], ["Irvine", "suburban"], ["Fresno", "suburban"], ["Redding", "rural"]] },
-      { region: "Texas", weight: 9, cities: [["Houston", "urban"], ["Austin", "urban"], ["Dallas", "urban"], ["Plano", "suburban"], ["Amarillo", "rural"]] },
-      { region: "New York", weight: 7, cities: [["New York City", "urban"], ["Buffalo", "urban"], ["Yonkers", "suburban"], ["Ithaca", "rural"]] },
-      { region: "Florida", weight: 7, cities: [["Miami", "urban"], ["Orlando", "urban"], ["Tampa", "urban"], ["Naples", "suburban"], ["Ocala", "rural"]] },
-      { region: "Illinois", weight: 4, cities: [["Chicago", "urban"], ["Naperville", "suburban"], ["Peoria", "rural"]] },
-      { region: "Washington", weight: 3, cities: [["Seattle", "urban"], ["Bellevue", "suburban"], ["Yakima", "rural"]] },
-      { region: "Georgia", weight: 3, cities: [["Atlanta", "urban"], ["Marietta", "suburban"], ["Valdosta", "rural"]] },
-      { region: "Ohio", weight: 3, cities: [["Columbus", "urban"], ["Dublin", "suburban"], ["Athens", "rural"]] },
-      { region: "Colorado", weight: 2, cities: [["Denver", "urban"], ["Boulder", "suburban"], ["Durango", "rural"]] },
-      { region: "Iowa", weight: 1, cities: [["Des Moines", "urban"], ["Ames", "suburban"], ["Decorah", "rural"]] },
-    ],
-  },
-  {
-    id: "7f6c1b0e-3d55-4a51-9f0a-1a2b3c4d5e02",
-    slug: "uk-adults",
-    name: "United Kingdom adults",
-    description: "Adults aged 16+ across the four UK nations.",
-    country: "United Kingdom",
-    count: 700,
-    incomeScale: 0.62,
-    places: [
-      { region: "London", weight: 6, cities: [["London", "urban"]] },
-      { region: "South East England", weight: 5, cities: [["Brighton", "urban"], ["Reading", "suburban"], ["Canterbury", "rural"]] },
-      { region: "North West England", weight: 4, cities: [["Manchester", "urban"], ["Stockport", "suburban"], ["Kendal", "rural"]] },
-      { region: "Scotland", weight: 3, cities: [["Glasgow", "urban"], ["Edinburgh", "urban"], ["Inverness", "rural"]] },
-      { region: "Wales", weight: 2, cities: [["Cardiff", "urban"], ["Swansea", "suburban"], ["Aberystwyth", "rural"]] },
-      { region: "Northern Ireland", weight: 1, cities: [["Belfast", "urban"], ["Newry", "rural"]] },
-    ],
-  },
-  {
-    id: "7f6c1b0e-3d55-4a51-9f0a-1a2b3c4d5e03",
-    slug: "canada-adults",
-    name: "Canada adults",
-    description: "Adults aged 16+ across Canadian provinces.",
-    country: "Canada",
-    count: 500,
-    incomeScale: 0.78,
-    places: [
-      { region: "Ontario", weight: 5, cities: [["Toronto", "urban"], ["Ottawa", "urban"], ["Mississauga", "suburban"], ["Kenora", "rural"]] },
-      { region: "Quebec", weight: 3, cities: [["Montreal", "urban"], ["Laval", "suburban"], ["Rimouski", "rural"]] },
-      { region: "British Columbia", weight: 2, cities: [["Vancouver", "urban"], ["Burnaby", "suburban"], ["Nelson", "rural"]] },
-      { region: "Alberta", weight: 2, cities: [["Calgary", "urban"], ["Edmonton", "urban"], ["Red Deer", "rural"]] },
+      { region: "California", code: "CA", weight: 12, cities: [["Los Angeles", "urban"], ["San Francisco", "urban"], ["San Diego", "urban"], ["Irvine", "suburban"], ["Fresno", "suburban"], ["Redding", "rural"]] },
+      { region: "Texas", code: "TX", weight: 9, cities: [["Houston", "urban"], ["Austin", "urban"], ["Dallas", "urban"], ["Plano", "suburban"], ["Amarillo", "rural"]] },
+      { region: "New York", code: "NY", weight: 7, cities: [["New York City", "urban"], ["Buffalo", "urban"], ["Yonkers", "suburban"], ["Ithaca", "rural"]] },
+      { region: "Florida", code: "FL", weight: 7, cities: [["Miami", "urban"], ["Orlando", "urban"], ["Tampa", "urban"], ["Naples", "suburban"], ["Ocala", "rural"]] },
+      { region: "Illinois", code: "IL", weight: 4, cities: [["Chicago", "urban"], ["Naperville", "suburban"], ["Peoria", "rural"]] },
+      { region: "Washington", code: "WA", weight: 3, cities: [["Seattle", "urban"], ["Bellevue", "suburban"], ["Yakima", "rural"]] },
+      { region: "Georgia", code: "GA", weight: 3, cities: [["Atlanta", "urban"], ["Marietta", "suburban"], ["Valdosta", "rural"]] },
+      { region: "Ohio", code: "OH", weight: 3, cities: [["Columbus", "urban"], ["Dublin", "suburban"], ["Athens", "rural"]] },
+      { region: "Colorado", code: "CO", weight: 2, cities: [["Denver", "urban"], ["Boulder", "suburban"], ["Durango", "rural"]] },
+      { region: "Iowa", code: "IA", weight: 1, cities: [["Des Moines", "urban"], ["Ames", "suburban"], ["Decorah", "rural"]] },
     ],
   },
 ];
@@ -207,21 +156,32 @@ function interestsFor(age: number, occupation: Occupation, hasChildren: boolean)
   return [...chosen].sort();
 }
 
+const PERSONALITIES = [
+  "Analytical and methodical", "Outgoing and spontaneous", "Practical and cautious", "Curious and open-minded",
+  "Organized and goal-driven", "Easygoing and social", "Skeptical and detail-oriented", "Creative and expressive",
+] as const;
+const PURCHASE_FREQUENCY = ["Weekly", "Monthly", "Quarterly", "Rarely"] as const;
+const RESEARCH_HABITS = [
+  "Reads reviews and compares options before buying", "Asks friends and family for recommendations",
+  "Buys on impulse when something looks useful", "Researches extensively and waits for deals",
+] as const;
+const BRAND_LOYALTY = ["Low", "Medium", "High"] as const;
+const CHANNELS = ["Online", "Mobile app", "In store", "Social media", "Email"] as const;
+const DECISION_SPEED = ["Fast", "Moderate", "Slow"] as const;
+
 const sql = (value: string | null) => (value === null ? "null" : `'${value.replace(/'/g, "''")}'`);
-const sqlArray = (values: string[]) => `array[${values.map(sql).join(", ")}]::text[]`;
+const capitalize = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
+const dollars = (amount: number) => `$${amount.toLocaleString("en-US")}`;
 
 const lines: string[] = [
   "-- Generated by scripts/generate-customer-seed.ts. Do not edit by hand.",
-  "-- Deterministic synthetic customer database for local development.",
+  "-- Deterministic synthetic customer database for local development, in the",
+  "-- same shape as the production CSV import in public.populations.",
   "",
 ];
 
-for (const population of POPULATIONS) {
-  lines.push(
-    `insert into public.populations (id, slug, name, description) values (${sql(population.id)}, ${sql(population.slug)}, ${sql(population.name)}, ${sql(population.description)});`,
-  );
-}
-lines.push("");
+const COLUMNS =
+  'customer_id, population_id, age, gender, location, occupation, education, annual_income, personality, "values", motivations, interests, lifestyle, price_sensitivity, purchase_frequency, research_habits, pain_points, objections, brand_loyalty, preferred_channel, decision_speed, customer_summary, purchase_likelihood, product_interest';
 
 let total = 0;
 for (const population of POPULATIONS) {
@@ -240,13 +200,11 @@ for (const population of POPULATIONS) {
     const eligible = OCCUPATIONS.filter((o) => o.minAge <= age);
     const occupation = pick(eligible.length ? eligible : OCCUPATIONS);
     let occupationTitle = occupation.title;
-    let industry = occupation.industry;
     let education = pick(occupation.education);
     let income = between(occupation.income[0], occupation.income[1]);
 
     if (employment === "student") {
       occupationTitle = "Student";
-      industry = "Education";
       education = age < 19 ? "High school" : "Some college";
       income = between(0, 18000);
     } else if (employment === "retired") {
@@ -257,13 +215,11 @@ for (const population of POPULATIONS) {
       income = between(0, 22000);
     } else if (employment === "homemaker") {
       occupationTitle = "Homemaker";
-      industry = "Household";
       income = between(0, 15000);
     } else if (employment === "part-time") {
       income = Math.round(income * (0.4 + rand() * 0.2));
     } else if (employment === "self-employed" && occupation.title !== "Small Business Owner") {
       occupationTitle = rand() < 0.5 ? "Small Business Owner" : "Freelance Consultant";
-      industry = occupationTitle === "Small Business Owner" ? "Small Business" : "Professional Services";
     }
     income = Math.round((income * population.incomeScale) / 500) * 500;
 
@@ -275,24 +231,68 @@ for (const population of POPULATIONS) {
     const tech = techAdoption(age);
     const interests = interestsFor(age, occupation, hasChildren);
     const values = sample(VALUES, between(2, 4)).sort();
-    const firstName = pick(FIRST_NAMES[gender]);
-    const name = `${firstName} ${pick(LAST_NAMES)}`;
     const bio = `${age}-year-old ${occupationTitle.toLowerCase()} in ${city}, ${place.region}. Cares about ${values.slice(0, 2).join(" and ")}; enjoys ${interests.slice(0, 2).join(" and ")}.`;
 
+    const n = total + rows.length + 1;
+    const motivations = hasChildren
+      ? "Saving time for family and keeping the household running smoothly"
+      : employment === "retired"
+        ? "Comfort, routine and products that are easy to use"
+        : income >= 100000
+          ? "Quality and convenience that justify a premium"
+          : "Getting good value and avoiding waste";
+    const lifestyle = [
+      employment === "full-time" ? "Works full time" : employment === "retired" ? "Retired" : capitalize(employment),
+      hasChildren ? `lives with ${householdSize - 1} family members including children` : householdSize === 1 ? "lives alone" : `household of ${householdSize}`,
+      urbanicity === "rural" ? "in a rural area" : urbanicity === "suburban" ? "in the suburbs" : "in the city",
+    ].join(", ");
+    const painPoints = [
+      ...(priceSensitivity === "high" ? ["Tight monthly budget"] : []),
+      ...(hasChildren ? ["Not enough time in the week"] : []),
+      ...(tech === "late_majority" || tech === "laggard" ? ["Finds new apps confusing"] : []),
+    ];
+    const objections = [
+      ...(priceSensitivity !== "low" ? ["Doesn't want another subscription"] : []),
+      ...(tech === "late_majority" || tech === "laggard" ? ["Prefers familiar ways of doing things"] : []),
+      "Needs proof it works before paying",
+    ];
+    const summary = `${bio.replace(/\.$/, "")}. Customer ${n}.`;
+
     rows.push(
-      `(${sql(uuid())}, ${sql(population.id)}, ${sql(name)}, ${age}, ${sql(gender)}, ${sql(population.country)}, ${sql(place.region)}, ${sql(city)}, ${sql(urbanicity)}, ${sql(occupationTitle)}, ${sql(industry)}, ${sql(employment)}, ${income}, ${sql(education)}, ${householdSize}, ${hasChildren}, ${sqlArray(interests)}, ${sqlArray(values)}, ${sql(tech)}, ${sql(priceSensitivity)}, ${sql(bio)})`,
+      `(${[
+        sql(`CUST-${String(n).padStart(6, "0")}`),
+        sql(`POP-${String(n).padStart(4, "0")}`),
+        age,
+        sql(capitalize(gender)),
+        sql(`${city} ${place.code}`),
+        sql(occupationTitle),
+        sql(education),
+        sql(dollars(income)),
+        sql(pick(PERSONALITIES)),
+        sql(`Values ${values.join(", ")}`),
+        sql(motivations),
+        sql(interests.join(", ")),
+        sql(lifestyle),
+        sql(capitalize(priceSensitivity)),
+        sql(pick(PURCHASE_FREQUENCY)),
+        sql(pick(RESEARCH_HABITS)),
+        sql(painPoints.join("; ") || "None in particular"),
+        sql(objections.join("; ")),
+        sql(pick(BRAND_LOYALTY)),
+        sql(pick(CHANNELS)),
+        sql(pick(DECISION_SPEED)),
+        sql(summary),
+        between(5, 95),
+        between(5, 95),
+      ].join(", ")})`,
     );
   }
   for (let i = 0; i < rows.length; i += 250) {
-    lines.push(
-      "insert into public.customer_profiles (id, population_id, display_name, age, gender, country, region, city, urbanicity, occupation, industry, employment_status, annual_income, education, household_size, has_children, interests, personal_values, tech_adoption, price_sensitivity, bio) values",
-      rows.slice(i, i + 250).join(",\n") + ";",
-      "",
-    );
+    lines.push(`insert into public.populations (${COLUMNS}) values`, rows.slice(i, i + 250).join(",\n") + ";", "");
   }
   total += rows.length;
 }
 
 const outPath = join(process.cwd(), "supabase", "seed.sql");
 writeFileSync(outPath, lines.join("\n"));
-console.log(`Wrote ${total} customer profiles across ${POPULATIONS.length} populations to ${outPath}`);
+console.log(`Wrote ${total} customer rows to ${outPath}`);

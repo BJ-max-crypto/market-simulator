@@ -173,7 +173,7 @@ export function ResponseCard({ response, idea }: { response: SimulationResponseR
             <p className="font-medium">
               {p?.display_name ?? response.customer_id.slice(0, 8)}{" "}
               <span className="text-xs font-normal text-muted">
-                {p ? `${p.age} · ${p.occupation} · ${p.city}` : ""}
+                {p ? [p.age, p.occupation, p.city].filter((v) => v != null && v !== "").join(" · ") : ""}
               </span>
             </p>
             <p className="mt-0.5 line-clamp-1 text-xs text-muted">“{response.overall_reaction.quote}”</p>

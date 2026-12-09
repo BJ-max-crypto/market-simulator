@@ -24,7 +24,7 @@ export function enforceProvidedInformation(
   const missing = new Map<MissingField, string>(
     result.missingInformation.map((item) => [item.field, item.note]),
   );
-  const userText = [input.productName, input.description, input.targetCustomer, input.additionalContext]
+  const userText = [input.productName, input.description, input.problem, input.targetCustomer, input.additionalContext]
     .filter(Boolean)
     .join("\n")
     .toLowerCase();

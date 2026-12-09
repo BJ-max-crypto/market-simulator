@@ -10,7 +10,7 @@ const state: {
   simulationId?: string;
   projectId?: string;
   runId?: string;
-  failingCustomer?: { id: string; name: string };
+  failingCustomer?: { id: string; name: string; code: string };
   profilesChecksum?: string;
 } = {};
 
@@ -64,7 +64,7 @@ test("setup: confirmed analysis and a confirmed population of 40 customers", asy
   await fillVisibly(page.getByLabel("Email"), EMAIL);
   await fillVisibly(page.getByLabel("Password"), PASSWORD);
   await clickVisibly(page.getByRole("button", { name: "Create account" }));
-  await expect(page).toHaveURL(/\/projects$/);
+  await expect(page).toHaveURL(/\/dashboard$/);
 
   const r = page.request;
   const { project } = await json<{ project: { id: string } }>(r, "post", "/api/projects", { name: "Simulation test" });
@@ -90,12 +90,12 @@ test("setup: confirmed analysis and a confirmed population of 40 customers", asy
   await expect(page).toHaveURL(new RegExp(`/simulations/${state.simulationId}/simulation$`));
   await expect(page.getByText(`${POPULATION_SIZE} customers will each evaluate the idea individually`)).toBeVisible();
 
-  const [id, name] = sql(
-    `select m.customer_id, p.display_name from public.population_selection_members m
+  const [id, name, code] = sql(
+    `select m.customer_id, p.bio, p.customer_code from public.population_selection_members m
      join public.customer_profiles p on p.id = m.customer_id
      where m.simulation_id = '${state.simulationId}' order by m.position limit 1 offset 6`,
   )[0];
-  state.failingCustomer = { id, name };
+  state.failingCustomer = { id, name, code };
   await page.context().storageState({ path: AUTH_FILE });
 });
 
@@ -176,7 +176,7 @@ test.describe("customer simulation", () => {
     await expect(page.getByTestId("run-status")).toContainText("Finished with failures", { timeout: 90_000 });
     await expect(page.getByTestId("sim-progress")).toContainText(`${POPULATION_SIZE - 1} / ${POPULATION_SIZE} customers simulated`);
     const failedAlert = page.getByRole("status").filter({ hasText: "1 customer failed after 3 attempts" });
-    await expect(failedAlert).toContainText(state.failingCustomer!.name);
+    await expect(failedAlert).toContainText(state.failingCustomer!.code);
     await expect(failedAlert).toContainText("The AI returned a response we couldn't use");
     await point(failedAlert);
 
@@ -219,7 +219,7 @@ test.describe("customer simulation", () => {
     expect(row).toEqual([String(POPULATION_SIZE), String(POPULATION_SIZE), "t", "t", "0", "t", "t", "1"]);
     expect(sqlValue(`select count(*) from public.population_selection_members where simulation_id = '${sid}'`)).toBe(String(POPULATION_SIZE));
     expect(profilesChecksum(), "customer profiles are read-only").toBe(state.profilesChecksum);
-    expect(sqlValue("select count(*) from public.customer_profiles")).toBe("3000");
+    expect(sqlValue("select count(*) from public.customer_profiles")).toBe("1200");
 
     const api = await page.request.get(`/api/simulations/${sid}/responses?limit=1`);
     const body = await api.json();

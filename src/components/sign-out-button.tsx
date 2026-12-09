@@ -11,6 +11,7 @@ export function SignOutButton() {
   return (
     <Button
       variant="ghost"
+      className="shrink-0 whitespace-nowrap"
       loading={loading}
       onClick={async () => {
         setLoading(true);

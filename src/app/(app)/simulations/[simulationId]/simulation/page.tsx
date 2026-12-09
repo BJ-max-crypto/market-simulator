@@ -5,7 +5,7 @@ import { Steps } from "@/components/steps";
 import { Alert, ButtonLink, PageHeader, PageSkeleton } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { currentAnalysis } from "@/lib/analysis/schema";
-import { getAnalysisForSimulation, getProject, getSimulation } from "@/lib/data";
+import { getAnalysisForSimulation, getSimulation } from "@/lib/data";
 import { getSelection } from "@/lib/population/engine";
 import { getFailedItems, getRun, getRunProgress, getSimulationSummary } from "@/lib/simulation/engine";
 import { listResponses } from "@/lib/simulation/responses";
@@ -20,8 +20,7 @@ async function SimulationContent({ params }: { params: Promise<{ simulationId: s
     if (e instanceof ApiError && e.status === 404) notFound();
     throw e;
   });
-  const [project, analysis, selection, run] = await Promise.all([
-    getProject(supabase, simulation.project_id),
+  const [analysis, selection, run] = await Promise.all([
     getAnalysisForSimulation(supabase, simulationId),
     getSelection(supabase, simulationId),
     getRun(supabase, simulationId),
@@ -44,11 +43,11 @@ async function SimulationContent({ params }: { params: Promise<{ simulationId: s
 
   return (
     <div className="space-y-6">
-      <Steps current={4} />
+      <Steps current={4} simulationId={simulationId} />
       <PageHeader
         eyebrow={
-          <Link href={`/projects/${project.id}`} className="hover:text-foreground">
-            ← {project.name}
+          <Link href="/simulations" className="hover:text-foreground">
+            ← Previous Simulations
           </Link>
         }
         title="Simulate customer reactions"

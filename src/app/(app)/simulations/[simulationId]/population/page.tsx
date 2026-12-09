@@ -6,7 +6,7 @@ import { Alert, ButtonLink, PageHeader, PageSkeleton } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { currentAnalysis } from "@/lib/analysis/schema";
 import { getCustomerAttributeCatalog } from "@/lib/customers/retrieval";
-import { getAnalysisForSimulation, getProject, getSimulation } from "@/lib/data";
+import { getAnalysisForSimulation, getSimulation } from "@/lib/data";
 import { getSelection, getSelectionMembers } from "@/lib/population/engine";
 import { getRun } from "@/lib/simulation/engine";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -19,8 +19,7 @@ async function PopulationContent({ params }: { params: Promise<{ simulationId: s
     if (e instanceof ApiError && e.status === 404) notFound();
     throw e;
   });
-  const [project, analysis, selection, catalog, run] = await Promise.all([
-    getProject(supabase, simulation.project_id),
+  const [analysis, selection, catalog, run] = await Promise.all([
     getAnalysisForSimulation(supabase, simulationId),
     getSelection(supabase, simulationId),
     getCustomerAttributeCatalog(supabase),
@@ -31,11 +30,11 @@ async function PopulationContent({ params }: { params: Promise<{ simulationId: s
 
   return (
     <div className="space-y-6">
-      <Steps current={3} />
+      <Steps current={3} simulationId={simulationId} />
       <PageHeader
         eyebrow={
-          <Link href={`/projects/${project.id}`} className="hover:text-foreground">
-            ← {project.name}
+          <Link href="/simulations" className="hover:text-foreground">
+            ← Previous Simulations
           </Link>
         }
         title="Select the customer population"
