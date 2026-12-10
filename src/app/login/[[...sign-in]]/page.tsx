@@ -4,7 +4,14 @@ import { LoginForm } from "../login-form";
 
 async function ClerkSignIn() {
   const { SignIn } = await import("@clerk/nextjs");
-  return <SignIn routing="path" path="/login" signUpUrl="/sign-up" />;
+  return (
+    <SignIn
+      routing="path"
+      path="/login"
+      signUpUrl="/sign-up"
+      fallbackRedirectUrl="/dashboard"
+    />
+  );
 }
 
 export default function LoginPage() {

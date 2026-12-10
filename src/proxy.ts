@@ -29,7 +29,12 @@ export async function proxy(request: NextRequest, event: unknown) {
   // Clerk reads the session here. Each page and route handler decides who may continue.
   if (isClerkConfigured()) {
     const { clerkMiddleware } = await import("@clerk/nextjs/server");
-    return clerkMiddleware()(request, event as never);
+    // Stay on this app. The Clerk account portal for this instance sits behind a
+    // Cloudflare check and rejects this site's redirect URL.
+    return clerkMiddleware({
+      signInUrl: "/login",
+      signUpUrl: "/sign-up",
+    })(request, event as never);
   }
 
   let response = NextResponse.next({ request });
@@ -83,5 +88,8 @@ export const config = {
   matcher: [
     "/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
     "/(api|trpc)(.*)",
+    // Clerk's browser script is a .js file under /__clerk. The pattern above
+    // skips every .js path, so the proxy never runs and the sign-in widget 404s.
+    "/__clerk/(.*)",
   ],
 };

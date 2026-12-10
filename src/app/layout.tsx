@@ -21,7 +21,12 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   const app = isClerkConfigured() ? (
-    <ClerkProvider signInUrl="/login" signUpUrl="/sign-up">
+    <ClerkProvider
+      signInUrl="/login"
+      signUpUrl="/sign-up"
+      signInFallbackRedirectUrl="/dashboard"
+      signUpFallbackRedirectUrl="/dashboard"
+    >
       {children}
     </ClerkProvider>
   ) : (

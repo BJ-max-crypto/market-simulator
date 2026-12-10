@@ -34,7 +34,7 @@ Keys live only in `.env.local`, which is git-ignored, or in your host's environm
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase API URL. For the local stack, use `npx supabase status`. |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (or `NEXT_PUBLIC_SUPABASE_ANON_KEY`) | Public client key. Row-level security protects all data. |
-| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Clerk publishable key. When this and `CLERK_SECRET_KEY` are set, sign-in uses Clerk. Without them, local development keeps the Supabase email form. |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Clerk publishable key. When this and `CLERK_SECRET_KEY` are set, sign-in uses Clerk on `/login`. Without them, local development keeps the Supabase email form. |
 | `CLERK_SECRET_KEY` | **Server only.** Clerk secret key. |
 | `ANTHROPIC_API_KEY` | **Server only.** It is read in API routes (`src/lib/ai/claude.ts`) and never reaches the browser. |
 | `ANTHROPIC_MODEL` | Optional model override. The default is `claude-sonnet-5-5`. |
