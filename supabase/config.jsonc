@@ -432,9 +432,10 @@
 
       // Use Clerk as a third-party provider alongside Supabase Auth.
       "clerk": {
-        "enabled": false,
-        // Obtain from https://clerk.com/setup/supabase
-        // "domain": "example.clerk.accounts.dev",
+        "enabled": true,
+        // Production Clerk frontend API for sapian.io. Activate the Supabase
+        // integration in the Clerk dashboard so session tokens include role=authenticated.
+        "domain": "clerk.sapian.io"
       }
     },
 

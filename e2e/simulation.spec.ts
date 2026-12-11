@@ -59,7 +59,7 @@ test("setup: confirmed analysis and a confirmed population of 40 customers", asy
   await fetch(`${MOCK_URL}/__mock/reset`, { method: "POST" });
   state.profilesChecksum = profilesChecksum();
 
-  await page.goto("/login");
+  await page.goto("/workspace/login");
   await clickVisibly(page.getByRole("button", { name: "Create an account" }));
   await fillVisibly(page.getByLabel("Email"), EMAIL);
   await fillVisibly(page.getByLabel("Password"), PASSWORD);
@@ -67,9 +67,9 @@ test("setup: confirmed analysis and a confirmed population of 40 customers", asy
   await expect(page).toHaveURL(/\/dashboard$/);
 
   const r = page.request;
-  const { project } = await json<{ project: { id: string } }>(r, "post", "/api/projects", { name: "Simulation test" });
+  const { project } = await json<{ project: { id: string } }>(r, "post", "/workspace/api/projects", { name: "Simulation test" });
   state.projectId = project.id;
-  const created = await json<{ simulationId: string; analysis: { id: string; analysis: unknown } }>(r, "post", "/api/analyses", {
+  const created = await json<{ simulationId: string; analysis: { id: string; analysis: unknown } }>(r, "post", "/workspace/api/analyses", {
     projectId: project.id,
     input: {
       productName: "FridgeChef",
@@ -80,11 +80,11 @@ test("setup: confirmed analysis and a confirmed population of 40 customers", asy
     },
   });
   state.simulationId = created.simulationId;
-  await json(r, "patch", `/api/analyses/${created.analysis.id}`, { analysis: created.analysis.analysis, confirm: true });
-  const plan = await json<{ criteria: unknown }>(r, "post", `/api/simulations/${state.simulationId}/population/plan`);
-  await json(r, "post", `/api/simulations/${state.simulationId}/population`, { criteria: plan.criteria, size: POPULATION_SIZE, seed: "sim-e2e" });
+  await json(r, "patch", `/workspace/api/analyses/${created.analysis.id}`, { analysis: created.analysis.analysis, confirm: true });
+  const plan = await json<{ criteria: unknown }>(r, "post", `/workspace/api/simulations/${state.simulationId}/population/plan`);
+  await json(r, "post", `/workspace/api/simulations/${state.simulationId}/population`, { criteria: plan.criteria, size: POPULATION_SIZE, seed: "sim-e2e" });
 
-  await page.goto(`/simulations/${state.simulationId}/population`);
+  await page.goto(`/workspace/simulations/${state.simulationId}/population`);
   await clickVisibly(page.getByRole("button", { name: "Confirm population" }));
   await clickVisibly(page.getByRole("link", { name: "Continue to simulation" }));
   await expect(page).toHaveURL(new RegExp(`/simulations/${state.simulationId}/simulation$`));
@@ -106,7 +106,7 @@ test.describe("customer simulation", () => {
     // One customer always returns schema-invalid output; every 5th call is invalid once and fixed by the corrective retry.
     await setScenario({ delayMs: 1000, flakyEvery: 5, failFor: { names: [state.failingCustomer!.name], kind: "invalid" } });
 
-    await page.goto(`/simulations/${state.simulationId}/simulation`);
+    await page.goto(`/workspace/simulations/${state.simulationId}/simulation`);
     await expect(page.getByText("Synthetic simulation", { exact: true })).toBeVisible();
     await point(page.getByText(/not real customer research/).first());
     await page.getByLabel("Batch size").selectOption("5");
@@ -121,7 +121,7 @@ test.describe("customer simulation", () => {
 
     // Two more workers on the same run at once; SKIP LOCKED leases keep them from overlapping.
     const extra = await Promise.all(
-      [0, 1].map(() => page.request.post(`/api/simulations/${state.simulationId}/run/process`)),
+      [0, 1].map(() => page.request.post(`/workspace/api/simulations/${state.simulationId}/run/process`)),
     );
     for (const res of extra) expect(res.status()).toBe(200);
     const claimed = (await Promise.all(extra.map((r) => r.json()))).map((b) => b.result.claimed as number);
@@ -135,7 +135,7 @@ test.describe("customer simulation", () => {
     const whilePaused = completedCount();
     await page.waitForTimeout(2000);
     expect(completedCount()).toBe(whilePaused);
-    const paused = await page.request.post(`/api/simulations/${state.simulationId}/run/process`);
+    const paused = await page.request.post(`/workspace/api/simulations/${state.simulationId}/run/process`);
     expect(paused.status()).toBe(409);
 
     await clickVisibly(page.getByRole("button", { name: "Resume" }));
@@ -165,7 +165,7 @@ test.describe("customer simulation", () => {
     ).map((row) => row[0]);
     expect(crashed).toHaveLength(2);
 
-    await page.goto(`/simulations/${state.simulationId}/simulation`);
+    await page.goto(`/workspace/simulations/${state.simulationId}/simulation`);
     await expect(page.getByText(`Resumed an interrupted run; ${beforeResume} customers were already done.`)).toBeVisible();
 
     await expect.poll(completedCount, { timeout: 30_000 }).toBeGreaterThan(beforeResume + 1);
@@ -196,7 +196,7 @@ test.describe("customer simulation", () => {
 
   test("retries failed customers until every customer has a response", async ({ page }) => {
     await setScenario({ delayMs: 300 });
-    await page.goto(`/simulations/${state.simulationId}/simulation`);
+    await page.goto(`/workspace/simulations/${state.simulationId}/simulation`);
     await clickVisibly(page.getByRole("button", { name: "Retry failed" }));
     await expect(page.getByTestId("run-status")).toContainText("Completed", { timeout: 30_000 });
     await expect(page.getByTestId("sim-progress")).toContainText(`${POPULATION_SIZE} / ${POPULATION_SIZE} customers simulated`);
@@ -221,7 +221,7 @@ test.describe("customer simulation", () => {
     expect(profilesChecksum(), "customer profiles are read-only").toBe(state.profilesChecksum);
     expect(sqlValue("select count(*) from public.customer_profiles")).toBe("1200");
 
-    const api = await page.request.get(`/api/simulations/${sid}/responses?limit=1`);
+    const api = await page.request.get(`/workspace/api/simulations/${sid}/responses?limit=1`);
     const body = await api.json();
     expect(body.synthetic).toBe(true);
     expect(body.notice).toMatch(/not real customer research/);
@@ -235,7 +235,7 @@ test.describe("customer simulation", () => {
     expect(response.simulation_id).toBe(sid);
     expect(response.is_synthetic).toBe(true);
 
-    await page.goto(`/simulations/${sid}/simulation`);
+    await page.goto(`/workspace/simulations/${sid}/simulation`);
     await expect(page.getByText("Results so far")).toBeVisible();
     await expect(page.getByTestId("avg-interest")).toHaveText(/^\d+(\.\d)?$/);
     await point(page.getByTestId("segment-results"));
@@ -261,20 +261,20 @@ test.describe("customer simulation", () => {
       /violates check constraint/,
     );
 
-    const restart = await page.request.post(`/api/simulations/${sid}/run`, { data: {} });
+    const restart = await page.request.post(`/workspace/api/simulations/${sid}/run`, { data: {} });
     expect((await restart.json()).run.id, "starting again returns the same run").toBe(state.runId);
-    expect((await page.request.post(`/api/simulations/${sid}/run/process`)).status()).toBe(409);
+    expect((await page.request.post(`/workspace/api/simulations/${sid}/run/process`)).status()).toBe(409);
 
-    const reselect = await page.request.post(`/api/simulations/${sid}/population`, {
+    const reselect = await page.request.post(`/workspace/api/simulations/${sid}/population`, {
       data: { size: 10, criteria: { segments: [{ key: "a", label: "A", intent: "baseline", rationale: "x", share: 1, filter: {} }], notes: null } },
     });
     expect(reselect.status()).toBe(409);
-    expect((await page.request.post(`/api/simulations/${sid}/population/confirm`)).status()).toBe(409);
+    expect((await page.request.post(`/workspace/api/simulations/${sid}/population/confirm`)).status()).toBe(409);
 
-    await page.goto(`/simulations/${sid}/population`);
+    await page.goto(`/workspace/simulations/${sid}/population`);
     await expect(page.getByText("Population locked")).toBeVisible();
     await expect(page.getByRole("button", { name: "Apply and re-select" })).toBeDisabled();
-    await page.goto(`/projects/${state.projectId}`);
+    await page.goto(`/workspace/projects/${state.projectId}`);
     await expect(page.getByText("Simulation complete")).toBeVisible();
     await point(page.getByText("Simulation complete"));
   });

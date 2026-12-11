@@ -1,6 +1,6 @@
 import "server-only";
-import type { User } from "@supabase/supabase-js";
 import type { z } from "zod";
+import { getSessionUser, type SessionUser } from "@/lib/session";
 import { createSupabaseServerClient, type SupabaseServerClient } from "@/lib/supabase/server";
 
 export type ApiErrorCode =
@@ -39,12 +39,10 @@ export function errorResponse(error: unknown): Response {
   );
 }
 
-export async function requireUser(): Promise<{ supabase: SupabaseServerClient; user: User }> {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+export async function requireUser(): Promise<{ supabase: SupabaseServerClient; user: SessionUser }> {
+  const user = await getSessionUser();
   if (!user) throw new ApiError(401, "unauthorized", "Sign in to continue.");
+  const supabase = await createSupabaseServerClient();
   return { supabase, user };
 }
 

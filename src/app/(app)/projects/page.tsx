@@ -1,3 +1,4 @@
+import { requirePageSession } from "@/lib/session";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Card, PageHeader, PageSkeleton } from "@/components/ui";
@@ -36,7 +37,8 @@ async function ProjectList() {
   );
 }
 
-export default function ProjectsPage() {
+export default async function ProjectsPage() {
+  await requirePageSession();
   return (
     <Suspense fallback={<PageSkeleton />}>
       <ProjectList />

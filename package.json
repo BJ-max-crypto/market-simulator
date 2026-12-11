@@ -9,7 +9,7 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "seed:generate": "tsx scripts/generate-customer-seed.ts",
     "setup-sql:build": "tsx scripts/build-production-setup.ts",
     "mock:anthropic": "tsx scripts/mock-anthropic.ts",
@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
+    "@clerk/nextjs": "^7.12.4",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
     "next": "16.5.1",

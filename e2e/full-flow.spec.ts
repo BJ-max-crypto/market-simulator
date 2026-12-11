@@ -34,13 +34,13 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function openNewIdea(page: Page) {
-  await page.goto(`/projects/${state.projectId}/ideas/new`);
+  await page.goto(`/workspace/projects/${state.projectId}/ideas/new`);
   await expect(page.getByRole("heading", { name: /idea/i }).first()).toBeVisible();
 }
 
 test.describe("account", () => {
   test("sign up and create a project", async ({ page }) => {
-    await page.goto("/projects");
+    await page.goto("/workspace/projects");
     await expect(page).toHaveURL(/\/login\?next=%2Fprojects/);
 
     await clickVisibly(page.getByRole("button", { name: "Create an account" }));
@@ -79,7 +79,7 @@ test.describe("business idea analyzer", () => {
     await clickVisibly(page.getByRole("button", { name: "Analyze idea" }));
     await expect(page.getByText("Describe your idea in at least a full sentence.")).toBeVisible();
 
-    const api = await page.request.post("/api/analyses", {
+    const api = await page.request.post("/workspace/api/analyses", {
       data: { projectId: state.projectId, input: { description: "too short" } },
     });
     expect(api.status()).toBe(400);
@@ -87,7 +87,7 @@ test.describe("business idea analyzer", () => {
     expect(body.error.code).toBe("invalid_request");
     expect(body.error.details.fieldErrors[0].path).toBe("input.description");
 
-    const notUuid = await page.request.post("/api/analyses", { data: { projectId: "nope", input: { description: IDEA } } });
+    const notUuid = await page.request.post("/workspace/api/analyses", { data: { projectId: "nope", input: { description: IDEA } } });
     expect(notUuid.status()).toBe(400);
 
     expect(await mockRequestCount()).toBe(before);
@@ -110,7 +110,7 @@ test.describe("business idea analyzer", () => {
     ];
     for (const c of cases) {
       await setMockMode(c.mode);
-      const response = page.waitForResponse((r) => r.url().endsWith("/api/analyses") && r.request().method() === "POST");
+      const response = page.waitForResponse((r) => r.url().endsWith("/workspace/api/analyses") && r.request().method() === "POST");
       await clickVisibly(page.getByRole("button", { name: /Analyze idea|Try again/ }).last());
       const res = await response;
       expect(res.status()).toBeGreaterThanOrEqual(429);
@@ -133,10 +133,10 @@ test.describe("business idea analyzer", () => {
 
   test("flags missing information instead of inventing it", async ({ page }) => {
     // The form requires name, problem, customer and price, but the API accepts a bare description, so the guard is still tested.
-    const res = await page.request.post("/api/analyses", { data: { projectId: state.projectId, input: { description: IDEA } } });
+    const res = await page.request.post("/workspace/api/analyses", { data: { projectId: state.projectId, input: { description: IDEA } } });
     expect(res.status()).toBe(201);
     state.missingInfoSimulationId = (await res.json()).simulationId;
-    await page.goto(`/simulations/${state.missingInfoSimulationId}/analysis`);
+    await page.goto(`/workspace/simulations/${state.missingInfoSimulationId}/analysis`);
 
     const missing = page.getByRole("status").filter({ hasText: "Some information wasn't provided" });
     await expect(missing).toBeVisible();
@@ -197,7 +197,7 @@ test.describe("business idea analyzer", () => {
     );
     expect(row).toEqual(["Smart fridge inventory", "Supercook", "Fridge inventory"]);
 
-    const handoff = await page.request.get(`/api/analyses/${state.analysisId}/retrieval-request`);
+    const handoff = await page.request.get(`/workspace/api/analyses/${state.analysisId}/retrieval-request`);
     expect(handoff.status()).toBe(200);
     expect((await handoff.json()).retrievalRequest.simulationId).toBe(state.simulationId);
 
@@ -212,7 +212,7 @@ test.describe("business idea analyzer", () => {
   });
 
   test("API keys are never sent to the browser", async ({ page }) => {
-    await page.goto(`/simulations/${state.simulationId}/analysis`);
+    await page.goto(`/workspace/simulations/${state.simulationId}/analysis`);
     const scripts = await page.locator("script[src]").evaluateAll((els) => els.map((e) => (e as HTMLScriptElement).src));
     const html = await page.content();
     let bundle = html;
@@ -227,7 +227,7 @@ test.describe("population selection", () => {
   test.use({ storageState: AUTH_FILE });
 
   test("auto-selected a mixed population with a demographic breakdown", async ({ page }) => {
-    await page.goto(`/simulations/${state.simulationId}/population`);
+    await page.goto(`/workspace/simulations/${state.simulationId}/population`);
     await expect(page.getByText("Choosing customer segments from your analysis…")).toHaveCount(0);
     await expect(page.getByTestId("selected-count")).toContainText("100", { timeout: 60_000 });
     await expect(page.getByTestId("selected-count")).toContainText("/ 100 customers selected");
@@ -270,7 +270,7 @@ test.describe("population selection", () => {
   });
 
   test("adjusts size and segments, and enforces the non-target minimum", async ({ page }) => {
-    await page.goto(`/simulations/${state.simulationId}/population`);
+    await page.goto(`/workspace/simulations/${state.simulationId}/population`);
     await expect(page.getByTestId("selected-count")).toContainText("100");
 
     await clickVisibly(page.getByRole("button", { name: "250", exact: true }));
@@ -286,7 +286,7 @@ test.describe("population selection", () => {
     await expect(mixAlert).toBeVisible();
     await expect(page.getByRole("button", { name: "Apply and re-select" })).toBeDisabled();
 
-    const blocked = await page.request.post(`/api/simulations/${state.simulationId}/population`, {
+    const blocked = await page.request.post(`/workspace/api/simulations/${state.simulationId}/population`, {
       data: {
         size: 50,
         criteria: {
@@ -343,7 +343,7 @@ test.describe("population selection", () => {
   });
 
   test("verifies reproducibility and confirms the population", async ({ page }) => {
-    await page.goto(`/simulations/${state.simulationId}/population`);
+    await page.goto(`/workspace/simulations/${state.simulationId}/population`);
     await expect(page.getByTestId("selected-count")).toContainText("250");
 
     await clickVisibly(page.getByRole("button", { name: "Verify reproducibility" }));
@@ -362,7 +362,7 @@ test.describe("population selection", () => {
     await expect(page.getByTestId("selected-count")).toContainText("250");
     await expect(page.getByText("Confirmed · ready for simulation")).toBeVisible();
 
-    await page.goto(`/projects/${state.projectId}`);
+    await page.goto(`/workspace/projects/${state.projectId}`);
     await expect(page.getByText("250 customers selected")).toBeVisible();
     await point(page.getByText("FridgeChef"));
   });
@@ -371,21 +371,21 @@ test.describe("population selection", () => {
     const analysisId = sqlValue(
       `select id from public.business_idea_analyses where simulation_id = '${state.missingInfoSimulationId}'`,
     );
-    await page.goto(`/simulations/${state.missingInfoSimulationId}/analysis`);
-    const blocked = await page.request.post(`/api/simulations/${state.missingInfoSimulationId}/population`, {
+    await page.goto(`/workspace/simulations/${state.missingInfoSimulationId}/analysis`);
+    const blocked = await page.request.post(`/workspace/api/simulations/${state.missingInfoSimulationId}/population`, {
       data: { size: 50, criteria: { segments: [{ key: "a", label: "A", intent: "baseline", rationale: "x", share: 1, filter: {} }], notes: null } },
     });
     expect(blocked.status()).toBe(409);
 
-    const confirmed = await page.request.get(`/api/analyses/${analysisId}`);
+    const confirmed = await page.request.get(`/workspace/api/analyses/${analysisId}`);
     const { analysis } = await confirmed.json();
-    const res = await page.request.patch(`/api/analyses/${analysisId}`, {
+    const res = await page.request.patch(`/workspace/api/analyses/${analysisId}`, {
       data: { analysis: analysis.edited_analysis ?? analysis.analysis, confirm: true },
     });
     expect(res.status()).toBe(200);
 
     await setMockMode("error_500");
-    await page.goto(`/simulations/${state.missingInfoSimulationId}/population`);
+    await page.goto(`/workspace/simulations/${state.missingInfoSimulationId}/population`);
     await expect(page.getByText("Couldn't plan the population")).toBeVisible({ timeout: 30_000 });
     await setMockMode("ok");
     await clickVisibly(page.getByRole("button", { name: "Start from a general sample" }));

@@ -1,13 +1,22 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { missingSupabaseConfig } from "@/lib/env";
+import { isClerkConfigured, missingSupabaseConfig } from "@/lib/env";
+import { SAPIAN_APP_BASE_PATH } from "@/lib/sapian-auth";
 
 const PUBLIC_PATHS = ["/login"];
 
-export async function proxy(request: NextRequest) {
+/** Paths inside the app, without /workspace. Next includes the base path on the request. */
+function appPathname(pathname: string): string {
+  if (pathname === SAPIAN_APP_BASE_PATH) return "/";
+  const prefix = `${SAPIAN_APP_BASE_PATH}/`;
+  if (pathname.startsWith(prefix)) return pathname.slice(SAPIAN_APP_BASE_PATH.length);
+  return pathname;
+}
+
+export async function proxy(request: NextRequest, event: unknown) {
   const missing = missingSupabaseConfig();
   if (missing.length > 0) {
-    const { pathname } = request.nextUrl;
+    const pathname = appPathname(request.nextUrl.pathname);
     if (pathname.startsWith("/api/")) {
       return NextResponse.json(
         {
@@ -24,6 +33,19 @@ export async function proxy(request: NextRequest) {
     url.pathname = "/setup";
     url.search = "";
     return NextResponse.redirect(url);
+  }
+
+  // Clerk reads the session here. Signed-out visitors go to the Sapian account
+  // portal (accounts.sapian.io), then back to this app. CLERK_DISABLE_AUTO_PROXY
+  // must stay set: this production Clerk instance rejects the /__clerk proxy.
+  if (isClerkConfigured()) {
+    const { clerkMiddleware } = await import("@clerk/nextjs/server");
+    const { SAPIAN_SIGN_IN_URL, SAPIAN_SIGN_UP_URL } = await import("@/lib/sapian-auth");
+    return clerkMiddleware({
+      signInUrl: SAPIAN_SIGN_IN_URL,
+      signUpUrl: SAPIAN_SIGN_UP_URL,
+      frontendApiProxy: { enabled: false },
+    })(request, event as never);
   }
 
   let response = NextResponse.next({ request });
@@ -52,7 +74,7 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { pathname } = request.nextUrl;
+  const pathname = appPathname(request.nextUrl.pathname);
   const isApi = pathname.startsWith("/api/");
   const isPublic = PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
@@ -74,5 +96,8 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
+  matcher: [
+    "/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
+    "/(api|trpc)(.*)",
+  ],
 };
