@@ -34,8 +34,9 @@ Keys live only in `.env.local`, which is git-ignored, or in your host's environm
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase API URL. For the local stack, use `npx supabase status`. |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (or `NEXT_PUBLIC_SUPABASE_ANON_KEY`) | Public client key. Row-level security protects all data. |
-| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Clerk publishable key. When this and `CLERK_SECRET_KEY` are set, sign-in uses Clerk on `/login`. Without them, local development keeps the Supabase email form. |
-| `CLERK_SECRET_KEY` | **Server only.** Clerk secret key. |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | The shared Sapian Clerk publishable key (`clerk.sapian.io`). When this and `CLERK_SECRET_KEY` are set, opening the app sends you to Sapian sign-in and then back. Without them, local development keeps the Supabase email form. |
+| `CLERK_SECRET_KEY` | **Server only.** The same Sapian Clerk secret used by the other Sapian apps. |
+| `CLERK_DISABLE_AUTO_PROXY` | Set to `1` in production. This Clerk instance rejects the Vercel `/__clerk` proxy. |
 | `ANTHROPIC_API_KEY` | **Server only.** It is read in API routes (`src/lib/ai/claude.ts`) and never reaches the browser. |
 | `ANTHROPIC_MODEL` | Optional model override. The default is `claude-sonnet-5-5`. |
 | `ANTHROPIC_BASE_URL` | Optional. Set it to `http://127.0.0.1:4010` to use the local mock, described in the testing section. |
@@ -45,7 +46,7 @@ Keys live only in `.env.local`, which is git-ignored, or in your host's environm
 
 Import the repository in Vercel and add the environment variables listed in the previous section under **Project → Settings → Environment Variables**. Use your hosted Supabase project's URL and publishable or anon key, and a real `ANTHROPIC_API_KEY` (mark it Sensitive). Don't set `ANTHROPIC_BASE_URL` in production. `NEXT_PUBLIC_*` values are built into the app, so redeploy after changing them. Until the Supabase variables are set, every page redirects to `/setup`, which lists what's missing.
 
-Sign-in uses your Clerk application (`clerk.sapian.io`) when the Clerk keys are set. In the Clerk dashboard, turn on the Supabase integration so session tokens include `role: authenticated`. In the Supabase dashboard, add Clerk as a third-party auth provider with the domain `clerk.sapian.io`.
+Sign-in uses the shared Sapian Clerk application. Opening the app sends a signed-out person to https://accounts.sapian.io and, after they sign in, back to this app. Pane and the other Sapian apps use this same Clerk instance, so it is one account across them. Set `CLERK_DISABLE_AUTO_PROXY=1`. In the Clerk dashboard, allow this app's address under redirect URLs, turn on the Supabase integration so session tokens include `role: authenticated`, and in the Supabase dashboard add Clerk as a third-party provider with the domain `clerk.sapian.io`.
 
 Set up the hosted database once by pasting `supabase/production-setup.sql` into the Supabase **SQL editor** and running it. If you already ran an earlier copy of that script, run `supabase/migrations/20261209000100_clerk_user_ids.sql` as well. It stores the owner of each row as the Clerk user id and does not change `public.populations`. It needs the customer CSV already imported into `public.populations`, and it runs in a single transaction that rolls back if anything fails or if `public.populations` would change. Alternatively, run `npx supabase link --project-ref <ref>` and then `npx supabase db push`. After changing a migration, rebuild the script with `npm run setup-sql:build`; a unit test fails if it is out of date. Simulation batches and report generation run as API routes with `maxDuration` of 300 seconds. **Settings** in the app shows whether Claude and Supabase are configured, without revealing any keys.
 

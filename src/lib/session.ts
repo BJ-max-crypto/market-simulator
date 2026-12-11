@@ -37,5 +37,5 @@ export async function getSessionUser(): Promise<SessionUser | null> {
 export async function requirePageSession(): Promise<void> {
   if (!isClerkConfigured()) return;
   const { auth } = await import("@clerk/nextjs/server");
-  await auth.protect({ unauthenticatedUrl: "/login" });
+  await auth.protect();
 }

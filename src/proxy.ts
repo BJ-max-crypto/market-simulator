@@ -26,14 +26,16 @@ export async function proxy(request: NextRequest, event: unknown) {
     return NextResponse.redirect(url);
   }
 
-  // Clerk reads the session here. Each page and route handler decides who may continue.
+  // Clerk reads the session here. Signed-out visitors go to the Sapian account
+  // portal (accounts.sapian.io), then back to this app. CLERK_DISABLE_AUTO_PROXY
+  // must stay set: this production Clerk instance rejects the /__clerk proxy.
   if (isClerkConfigured()) {
     const { clerkMiddleware } = await import("@clerk/nextjs/server");
-    // Stay on this app. The Clerk account portal for this instance sits behind a
-    // Cloudflare check and rejects this site's redirect URL.
+    const { SAPIAN_SIGN_IN_URL, SAPIAN_SIGN_UP_URL } = await import("@/lib/sapian-auth");
     return clerkMiddleware({
-      signInUrl: "/login",
-      signUpUrl: "/sign-up",
+      signInUrl: SAPIAN_SIGN_IN_URL,
+      signUpUrl: SAPIAN_SIGN_UP_URL,
+      frontendApiProxy: { enabled: false },
     })(request, event as never);
   }
 
@@ -88,8 +90,5 @@ export const config = {
   matcher: [
     "/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
     "/(api|trpc)(.*)",
-    // Clerk's browser script is a .js file under /__clerk. The pattern above
-    // skips every .js path, so the proxy never runs and the sign-in widget 404s.
-    "/__clerk/(.*)",
   ],
 };

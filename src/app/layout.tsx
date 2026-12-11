@@ -2,6 +2,7 @@ import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { isClerkConfigured } from "@/lib/env";
+import { SAPIAN_AFTER_AUTH_PATH, SAPIAN_SIGN_IN_URL, SAPIAN_SIGN_UP_URL } from "@/lib/sapian-auth";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -22,10 +23,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   const app = isClerkConfigured() ? (
     <ClerkProvider
-      signInUrl="/login"
-      signUpUrl="/sign-up"
-      signInFallbackRedirectUrl="/dashboard"
-      signUpFallbackRedirectUrl="/dashboard"
+      signInUrl={SAPIAN_SIGN_IN_URL}
+      signUpUrl={SAPIAN_SIGN_UP_URL}
+      signInFallbackRedirectUrl={SAPIAN_AFTER_AUTH_PATH}
+      signUpFallbackRedirectUrl={SAPIAN_AFTER_AUTH_PATH}
     >
       {children}
     </ClerkProvider>
