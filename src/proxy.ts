@@ -1,13 +1,22 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isClerkConfigured, missingSupabaseConfig } from "@/lib/env";
+import { SAPIAN_APP_BASE_PATH } from "@/lib/sapian-auth";
 
 const PUBLIC_PATHS = ["/login"];
+
+/** Paths inside the app, without /workspace. Next includes the base path on the request. */
+function appPathname(pathname: string): string {
+  if (pathname === SAPIAN_APP_BASE_PATH) return "/";
+  const prefix = `${SAPIAN_APP_BASE_PATH}/`;
+  if (pathname.startsWith(prefix)) return pathname.slice(SAPIAN_APP_BASE_PATH.length);
+  return pathname;
+}
 
 export async function proxy(request: NextRequest, event: unknown) {
   const missing = missingSupabaseConfig();
   if (missing.length > 0) {
-    const { pathname } = request.nextUrl;
+    const pathname = appPathname(request.nextUrl.pathname);
     if (pathname.startsWith("/api/")) {
       return NextResponse.json(
         {
@@ -65,7 +74,7 @@ export async function proxy(request: NextRequest, event: unknown) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { pathname } = request.nextUrl;
+  const pathname = appPathname(request.nextUrl.pathname);
   const isApi = pathname.startsWith("/api/");
   const isPublic = PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 

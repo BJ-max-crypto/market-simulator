@@ -31,7 +31,7 @@ async function createUser(browser: Browser, label: "owner" | "other"): Promise<U
   const context = await browser.newContext();
   const page = await context.newPage();
   await installCursor(page);
-  await page.goto(`${BASE_URL}/login`);
+  await page.goto(`${BASE_URL}/workspace/login`);
   await clickVisibly(page.getByRole("button", { name: "Create an account" }));
   await fillVisibly(page.getByLabel("Email"), email);
   await fillVisibly(page.getByLabel("Password"), PASSWORD);
@@ -56,7 +56,7 @@ async function ok<T>(res: Promise<APIResponse>): Promise<T> {
 /** Creates a simulation with a confirmed analysis and a confirmed population of SIZE customers. */
 async function confirmedSimulation(api: APIRequestContext, projectId: string): Promise<string> {
   const created = await ok<{ simulationId: string; analysis: { id: string; analysis: unknown } }>(
-    api.post("/api/analyses", {
+    api.post("/workspace/api/analyses", {
       data: {
         projectId,
         input: {
@@ -70,16 +70,16 @@ async function confirmedSimulation(api: APIRequestContext, projectId: string): P
     }),
   );
   const sid = created.simulationId;
-  await ok(api.patch(`/api/analyses/${created.analysis.id}`, { data: { analysis: created.analysis.analysis, confirm: true } }));
-  const plan = await ok<{ criteria: unknown }>(api.post(`/api/simulations/${sid}/population/plan`));
-  await ok(api.post(`/api/simulations/${sid}/population`, { data: { criteria: plan.criteria, size: SIZE, seed: "storage-e2e" } }));
-  await ok(api.post(`/api/simulations/${sid}/population/confirm`));
+  await ok(api.patch(`/workspace/api/analyses/${created.analysis.id}`, { data: { analysis: created.analysis.analysis, confirm: true } }));
+  const plan = await ok<{ criteria: unknown }>(api.post(`/workspace/api/simulations/${sid}/population/plan`));
+  await ok(api.post(`/workspace/api/simulations/${sid}/population`, { data: { criteria: plan.criteria, size: SIZE, seed: "storage-e2e" } }));
+  await ok(api.post(`/workspace/api/simulations/${sid}/population/confirm`));
   return sid;
 }
 
 async function processUntilDone(api: APIRequestContext, sid: string) {
   for (let i = 0; i < 60; i++) {
-    const res = await api.post(`/api/simulations/${sid}/run/process`);
+    const res = await api.post(`/workspace/api/simulations/${sid}/run/process`);
     if (res.status() === 409) return;
     expect(res.status(), await res.text()).toBe(200);
     if ((await res.json()).result.runStatus === "completed") return;
@@ -100,14 +100,14 @@ test("setup: two users, one completed simulation and one started simulation", as
   users.other = await createUser(browser, "other");
 
   const api = users.owner.api;
-  const { project } = await ok<{ project: { id: string } }>(api.post("/api/projects", { data: { name: "Storage test" } }));
+  const { project } = await ok<{ project: { id: string } }>(api.post("/workspace/api/projects", { data: { name: "Storage test" } }));
   s.sim1 = await confirmedSimulation(api, project.id);
-  await ok(api.post(`/api/simulations/${s.sim1}/run`, { data: { batchSize: 10 } }));
+  await ok(api.post(`/workspace/api/simulations/${s.sim1}/run`, { data: { batchSize: 10 } }));
   await processUntilDone(api, s.sim1);
 
   // Same plan and seed, so the second simulation selects the same customers.
   s.sim2 = await confirmedSimulation(api, project.id);
-  const started = await ok<{ run: { id: string } }>(api.post(`/api/simulations/${s.sim2}/run`, { data: { batchSize: 10 } }));
+  const started = await ok<{ run: { id: string } }>(api.post(`/workspace/api/simulations/${s.sim2}/run`, { data: { batchSize: 10 } }));
   s.run2 = started.run.id;
 
   s.populations = sql(`select distinct population_id from public.simulation_responses where simulation_id = '${s.sim1}' order by 1`).map((r) => r[0]);
@@ -151,14 +151,14 @@ test("insertion: every response stores the complete structured response, model, 
   expect(row).toEqual([String(SIZE), "t", "t", "t", "t", "t"]);
 
   const all = await ok<{ results: { processing_status: string; response_id: string | null; finished_at: string | null }[]; total: number; run: { prompt_version: string } }>(
-    users.owner.api.get(`/api/simulations/${s.sim1}/results?limit=200`),
+    users.owner.api.get(`/workspace/api/simulations/${s.sim1}/results?limit=200`),
   );
   expect(all.total).toBe(SIZE);
   expect(all.results.every((r) => r.processing_status === "completed" && r.response_id && r.finished_at)).toBe(true);
   expect(all.run.prompt_version).toBe("customer-sim-v1");
 
   const pending = await ok<{ results: { processing_status: string; response_id: string | null }[]; total: number }>(
-    users.owner.api.get(`/api/simulations/${s.sim2}/results?status=pending`),
+    users.owner.api.get(`/workspace/api/simulations/${s.sim2}/results?status=pending`),
   );
   expect(pending.total).toBe(SIZE);
   expect(pending.results.every((r) => r.response_id === null)).toBe(true);
@@ -235,32 +235,32 @@ test("retrieval: by simulation, customer and population, through the API and the
   const api = users.owner.api;
   type List = { responses: { id: string; simulation_id: string; customer_id: string; population_id: string; response: { customer_id: string }; customer_snapshot: { id: string } }[]; total: number };
 
-  const bySim = await ok<List>(api.get(`/api/responses?simulationId=${s.sim1}&limit=200`));
+  const bySim = await ok<List>(api.get(`/workspace/api/responses?simulationId=${s.sim1}&limit=200`));
   expect(bySim.total).toBe(SIZE);
   expect(bySim.responses.every((r) => r.simulation_id === s.sim1 && r.response.customer_id === r.customer_id && r.customer_snapshot.id === r.customer_id)).toBe(true);
 
-  const pages = await Promise.all([0, 10, 20].map((offset) => ok<List>(api.get(`/api/responses?simulationId=${s.sim1}&limit=10&offset=${offset}`))));
+  const pages = await Promise.all([0, 10, 20].map((offset) => ok<List>(api.get(`/workspace/api/responses?simulationId=${s.sim1}&limit=10&offset=${offset}`))));
   expect(new Set(pages.flatMap((p) => p.responses.map((r) => r.id))).size, "pages don't overlap").toBe(SIZE);
 
-  const byCustomer = await ok<List>(api.get(`/api/responses?customerId=${s.sharedCustomer}`));
+  const byCustomer = await ok<List>(api.get(`/workspace/api/responses?customerId=${s.sharedCustomer}`));
   expect(byCustomer.total).toBe(2);
   expect(byCustomer.responses.map((r) => r.simulation_id).sort()).toEqual([s.sim1, s.sim2].sort());
 
   for (const populationId of s.populations) {
     const expected = Number(sqlValue(`select count(*) from public.simulation_responses where population_id = '${populationId}' and simulation_id in ('${s.sim1}', '${s.sim2}')`));
-    const byPopulation = await ok<List>(api.get(`/api/responses?populationId=${populationId}&limit=200`));
+    const byPopulation = await ok<List>(api.get(`/workspace/api/responses?populationId=${populationId}&limit=200`));
     expect(byPopulation.total).toBe(expected);
     expect(byPopulation.responses.every((r) => r.population_id === populationId)).toBe(true);
-    const combined = await ok<List>(api.get(`/api/responses?simulationId=${s.sim1}&populationId=${populationId}&limit=200`));
+    const combined = await ok<List>(api.get(`/workspace/api/responses?simulationId=${s.sim1}&populationId=${populationId}&limit=200`));
     expect(combined.total).toBe(expected / 2);
     const { count } = await users.owner.db.from("simulation_responses").select("id", { count: "exact", head: true }).eq("population_id", populationId);
     expect(count).toBe(expected);
   }
 
-  expect((await api.get("/api/responses")).status(), "a filter is required").toBe(400);
-  expect((await api.get("/api/responses?customerId=not-a-uuid")).status()).toBe(400);
-  expect((await api.get(`/api/responses?simulationId=${s.sim1}&limit=500`)).status()).toBe(400);
-  expect((await api.get("/api/simulations/not-a-uuid/results")).status()).toBe(404);
+  expect((await api.get("/workspace/api/responses")).status(), "a filter is required").toBe(400);
+  expect((await api.get("/workspace/api/responses?customerId=not-a-uuid")).status()).toBe(400);
+  expect((await api.get(`/workspace/api/responses?simulationId=${s.sim1}&limit=500`)).status()).toBe(400);
+  expect((await api.get("/workspace/api/simulations/not-a-uuid/results")).status()).toBe(404);
 
   // Aggregation-ready views agree with the stored responses.
   const facts = await users.owner.db.from("simulation_response_facts").select("*").eq("simulation_id", s.sim1);
@@ -273,7 +273,7 @@ test("retrieval: by simulation, customer and population, through the API and the
   expect(typeof f.price_sensitivity).toBe("string");
   expect(f.sentiment).toMatch(/negative|neutral|positive/);
   const avg = facts.data!.reduce((sum, r) => sum + r.product_interest, 0) / SIZE;
-  const run = await ok<{ summary: { count: number; avgInterest: number } }>(api.get(`/api/simulations/${s.sim1}/run`));
+  const run = await ok<{ summary: { count: number; avgInterest: number } }>(api.get(`/workspace/api/simulations/${s.sim1}/run`));
   expect(run.summary.count, "the summary is computed from the facts view").toBe(SIZE);
   expect(run.summary.avgInterest).toBeCloseTo(avg, 1);
   const [features, featureRows, answers, unnamed] = sql(
@@ -289,7 +289,7 @@ test("retrieval: by simulation, customer and population, through the API and the
   // The results page shows each customer from the stored snapshot.
   await page.context().addCookies((await users.owner.api.storageState()).cookies);
   await installCursor(page);
-  await page.goto(`/simulations/${s.sim1}/simulation`);
+  await page.goto(`/workspace/simulations/${s.sim1}/simulation`);
   const card = page.getByTestId("response-row").first();
   const snapshotName = sqlValue(
     `select customer_snapshot->>'display_name' from public.simulation_responses where simulation_id = '${s.sim1}' order by created_at desc, id limit 1`,
@@ -306,15 +306,15 @@ test("authorization: other users and anonymous callers can't read or write anoth
   const other = users.other;
 
   // Through the app's API.
-  expect((await ok<{ total: number }>(other.api.get(`/api/responses?simulationId=${s.sim1}`))).total).toBe(0);
-  expect((await ok<{ total: number }>(other.api.get(`/api/responses?customerId=${s.sharedCustomer}`))).total).toBe(0);
-  expect((await ok<{ total: number }>(other.api.get(`/api/responses?populationId=${s.populations[0]}`))).total).toBe(0);
-  expect((await ok<{ total: number }>(other.api.get(`/api/simulations/${s.sim1}/responses`))).total).toBe(0);
-  expect((await other.api.get(`/api/simulations/${s.sim1}/results`)).status()).toBe(404);
-  expect((await other.api.get(`/api/simulations/${s.sim1}/run`)).status()).toBe(404);
+  expect((await ok<{ total: number }>(other.api.get(`/workspace/api/responses?simulationId=${s.sim1}`))).total).toBe(0);
+  expect((await ok<{ total: number }>(other.api.get(`/workspace/api/responses?customerId=${s.sharedCustomer}`))).total).toBe(0);
+  expect((await ok<{ total: number }>(other.api.get(`/workspace/api/responses?populationId=${s.populations[0]}`))).total).toBe(0);
+  expect((await ok<{ total: number }>(other.api.get(`/workspace/api/simulations/${s.sim1}/responses`))).total).toBe(0);
+  expect((await other.api.get(`/workspace/api/simulations/${s.sim1}/results`)).status()).toBe(404);
+  expect((await other.api.get(`/workspace/api/simulations/${s.sim1}/run`)).status()).toBe(404);
   const anonymousApi = await playwrightRequest.newContext({ baseURL: BASE_URL });
-  expect((await anonymousApi.get(`/api/responses?simulationId=${s.sim1}`)).status()).toBe(401);
-  expect((await anonymousApi.get(`/api/simulations/${s.sim1}/results`)).status()).toBe(401);
+  expect((await anonymousApi.get(`/workspace/api/responses?simulationId=${s.sim1}`)).status()).toBe(401);
+  expect((await anonymousApi.get(`/workspace/api/simulations/${s.sim1}/results`)).status()).toBe(401);
 
   // Directly against Supabase with the other user's session: RLS hides every row.
   for (const table of ["simulation_responses", "simulation_response_facts", "simulation_customer_results", "simulation_response_features", "simulation_response_answers"]) {

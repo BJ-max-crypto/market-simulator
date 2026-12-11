@@ -56,7 +56,7 @@ test.describe("signed in", () => {
     await setScenario({});
     state.checksum = profilesChecksum();
 
-    await page.goto("/dashboard");
+    await page.goto("/workspace/dashboard");
     await expect(page).toHaveURL(/\/login\?next=%2Fdashboard/);
     await clickVisibly(page.getByRole("button", { name: "Create an account" }));
     await fillVisibly(page.getByLabel("Email"), EMAIL);
@@ -78,7 +78,7 @@ test.describe("simulation flow", () => {
   test.use({ storageState: AUTH_FILE });
 
   test("new simulation validates the form, then Claude's analysis is shown for review", async ({ page }) => {
-    await page.goto("/dashboard");
+    await page.goto("/workspace/dashboard");
     await nav(page, "New Simulation");
     await expect(page).toHaveURL(/\/simulations\/new$/);
     await expect(page.getByRole("list", { name: "Progress" }).getByRole("listitem")).toHaveText(["1Idea", "2Analysis", "3Population", "4Simulation", "5Report"]);
@@ -122,7 +122,7 @@ test.describe("simulation flow", () => {
   });
 
   test("population step reads the imported customers and samples a representative mix", async ({ page }) => {
-    await page.goto(`/simulations/${state.simulationId}/population`);
+    await page.goto(`/workspace/simulations/${state.simulationId}/population`);
     const [populationId, populationName, populationCount] = sql(
       "select p.id, p.name, count(c.*) from public.customer_populations p join public.customer_profiles c on c.population_id = p.id group by 1, 2",
     )[0];
@@ -162,7 +162,7 @@ test.describe("simulation flow", () => {
   });
 
   test("simulation runs every customer and links to the report", async ({ page }) => {
-    await page.goto(`/simulations/${state.simulationId}/simulation`);
+    await page.goto(`/workspace/simulations/${state.simulationId}/simulation`);
     await clickVisibly(page.getByRole("button", { name: "Start simulation" }));
     await expect(page.getByTestId("run-status")).toContainText("Completed", { timeout: 90_000 });
     await expect(page.getByTestId("sim-progress")).toContainText(`${SIZE} / ${SIZE}`);
@@ -173,7 +173,7 @@ test.describe("simulation flow", () => {
   });
 
   test("report is generated, labelled synthetic, and its numbers match the database", async ({ page }) => {
-    await page.goto(`/simulations/${state.simulationId}/report`);
+    await page.goto(`/workspace/simulations/${state.simulationId}/report`);
     const report = page.getByTestId("report");
     await expect(report).toBeVisible({ timeout: 90_000 });
     await expect(page.getByText("AI-generated simulation", { exact: true })).toBeVisible();
@@ -216,7 +216,7 @@ test.describe("simulation flow", () => {
   });
 
   test("a narrative citing invented numbers is rejected and corrected", async ({ page }) => {
-    await page.goto(`/simulations/${state.simulationId}/report`);
+    await page.goto(`/workspace/simulations/${state.simulationId}/report`);
     await expect(page.getByTestId("report")).toBeVisible();
     await setScenario({ inventNumbers: true });
     const before = (await mockRequests()).filter((r) => r.tool === "record_research_report").length;
@@ -234,7 +234,7 @@ test.describe("simulation flow", () => {
   });
 
   test("history, dashboard usage and settings reflect the saved simulation", async ({ page }) => {
-    await page.goto("/dashboard");
+    await page.goto("/workspace/dashboard");
     await expect(page.getByTestId("stat-simulations")).toContainText("1");
     await expect(page.getByTestId("stat-reports")).toContainText("1");
     await expect(page.getByTestId("stat-responses")).toContainText(`${SIZE}`);
@@ -269,14 +269,14 @@ test.describe("simulation flow", () => {
     const key = crypto.randomUUID();
     const body = { submissionKey: key, input: { productName: "Twice", description: "A subscription box of locally roasted coffee, delivered monthly." } };
     const [a, b] = await Promise.all([
-      page.request.post("/api/analyses", { data: body }),
-      page.request.post("/api/analyses", { data: body }),
+      page.request.post("/workspace/api/analyses", { data: body }),
+      page.request.post("/workspace/api/analyses", { data: body }),
     ]);
     // One request creates it; the other sees it in progress (409) or finished (200, duplicate).
     const statuses = [a.status(), b.status()];
     expect(statuses.filter((s) => s === 201)).toHaveLength(1);
     expect([200, 409]).toContain(statuses.find((s) => s !== 201));
-    const again = await page.request.post("/api/analyses", { data: body });
+    const again = await page.request.post("/workspace/api/analyses", { data: body });
     expect(again.status()).toBe(200);
     const json = await again.json();
     expect(json.duplicate).toBe(true);
@@ -293,11 +293,11 @@ test.describe("mobile", () => {
   test.use({ storageState: AUTH_FILE, viewport: { width: 390, height: 844 } });
 
   test("navigation and report are usable on a phone", async ({ page }) => {
-    await page.goto("/dashboard");
+    await page.goto("/workspace/dashboard");
     const bar = page.getByRole("navigation", { name: "Main" });
     await expect(bar.getByRole("link", { name: "New Simulation" })).toBeVisible();
     await page.screenshot({ path: "test-results/mvp-mobile-dashboard.png", fullPage: true });
-    await page.goto(`/simulations/${state.simulationId}/report`);
+    await page.goto(`/workspace/simulations/${state.simulationId}/report`);
     await expect(page.getByTestId("report")).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(1);
