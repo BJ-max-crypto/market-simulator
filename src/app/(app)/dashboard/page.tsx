@@ -2,12 +2,20 @@ import { Suspense } from "react";
 import { SimulationList } from "@/components/simulation-list";
 import { ButtonLink, EmptyState, PageHeader, Skeleton, StatCard } from "@/components/ui";
 import { listSimulationOverview, usageStats } from "@/lib/data";
+import { isAuthDisabled } from "@/lib/env";
 import { getSessionUser, requirePageSession } from "@/lib/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 async function DashboardContent() {
   const supabase = await createSupabaseServerClient();
-  const [user, overview] = await Promise.all([getSessionUser(), listSimulationOverview(supabase)]);
+  let user: Awaited<ReturnType<typeof getSessionUser>> = null;
+  let overview: Awaited<ReturnType<typeof listSimulationOverview>> = [];
+  try {
+    [user, overview] = await Promise.all([getSessionUser(), listSimulationOverview(supabase)]);
+  } catch (error) {
+    if (!isAuthDisabled()) throw error;
+    console.error(error);
+  }
   const stats = usageStats(overview);
   const name = user?.email?.split("@")[0];
 

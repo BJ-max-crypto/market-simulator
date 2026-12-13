@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { isClerkConfigured, missingSupabaseConfig } from "@/lib/env";
+import { isAuthDisabled, isClerkConfigured, missingSupabaseConfig } from "@/lib/env";
 import { SAPIAN_APP_BASE_PATH } from "@/lib/sapian-auth";
 
 const PUBLIC_PATHS = ["/login"];
@@ -33,6 +33,18 @@ export async function proxy(request: NextRequest, event: unknown) {
     url.pathname = "/setup";
     url.search = "";
     return NextResponse.redirect(url);
+  }
+
+  // Temporary: the workspace is open, with no redirect to Sapian sign-in or /login.
+  if (isAuthDisabled()) {
+    const pathname = appPathname(request.nextUrl.pathname);
+    if (pathname === "/login" || pathname.startsWith("/login/") || pathname === "/sign-up" || pathname.startsWith("/sign-up/")) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/dashboard";
+      url.search = "";
+      return NextResponse.redirect(url);
+    }
+    return NextResponse.next({ request });
   }
 
   // Clerk reads the session here. Signed-out visitors go to the Sapian account
