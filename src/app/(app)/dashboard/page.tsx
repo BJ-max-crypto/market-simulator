@@ -1,20 +1,21 @@
 import { Suspense } from "react";
 import { SimulationList } from "@/components/simulation-list";
-import { ButtonLink, EmptyState, PageHeader, Skeleton, StatCard } from "@/components/ui";
+import { Alert, ButtonLink, EmptyState, PageHeader, Skeleton, StatCard } from "@/components/ui";
 import { listSimulationOverview, usageStats } from "@/lib/data";
-import { isAuthDisabled } from "@/lib/env";
+import { savedDataUnavailableMessage } from "@/lib/env";
 import { getSessionUser, requirePageSession } from "@/lib/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 async function DashboardContent() {
   const supabase = await createSupabaseServerClient();
-  let user: Awaited<ReturnType<typeof getSessionUser>> = null;
+  const user = await getSessionUser();
   let overview: Awaited<ReturnType<typeof listSimulationOverview>> = [];
+  let failed = false;
   try {
-    [user, overview] = await Promise.all([getSessionUser(), listSimulationOverview(supabase)]);
+    overview = await listSimulationOverview(supabase);
   } catch (error) {
-    if (!isAuthDisabled()) throw error;
     console.error(error);
+    failed = true;
   }
   const stats = usageStats(overview);
   const name = user?.email?.split("@")[0];
@@ -28,32 +29,40 @@ async function DashboardContent() {
         actions={<ButtonLink href="/simulations/new">New Simulation</ButtonLink>}
       />
 
-      <section aria-label="Usage" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Simulations" value={stats.simulations} data-testid="stat-simulations" />
-        <StatCard label="Reports" value={stats.reports} data-testid="stat-reports" />
-        <StatCard label="Customer responses" value={stats.customersSimulated.toLocaleString()} detail="Simulated" data-testid="stat-responses" />
-        <StatCard label="Average interest" value={stats.avgInterest ?? "—"} detail="Out of 100, across all runs" />
-      </section>
+      {failed ? (
+        <Alert tone="warning" title="Saved simulations are unavailable">
+          {savedDataUnavailableMessage()}
+        </Alert>
+      ) : (
+        <>
+          <section aria-label="Usage" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatCard label="Simulations" value={stats.simulations} data-testid="stat-simulations" />
+            <StatCard label="Reports" value={stats.reports} data-testid="stat-reports" />
+            <StatCard label="Customer responses" value={stats.customersSimulated.toLocaleString()} detail="Simulated" data-testid="stat-responses" />
+            <StatCard label="Average interest" value={stats.avgInterest ?? "—"} detail="Out of 100, across all runs" />
+          </section>
 
-      <section className="space-y-4">
-        <div className="flex items-end justify-between">
-          <h2 className="text-lg font-semibold tracking-tight">Recent simulations</h2>
-          {overview.length > 5 && (
-            <ButtonLink href="/simulations" variant="ghost" className="px-2 py-1 text-xs">
-              View all
-            </ButtonLink>
-          )}
-        </div>
-        {overview.length ? (
-          <SimulationList simulations={overview.slice(0, 5)} />
-        ) : (
-          <EmptyState
-            title="No simulations yet"
-            description="Describe a business idea and we'll simulate how real customer profiles from your database might react."
-            action={<ButtonLink href="/simulations/new">Start your first simulation</ButtonLink>}
-          />
-        )}
-      </section>
+          <section className="space-y-4">
+            <div className="flex items-end justify-between">
+              <h2 className="text-lg font-semibold tracking-tight">Recent simulations</h2>
+              {overview.length > 5 && (
+                <ButtonLink href="/simulations" variant="ghost" className="px-2 py-1 text-xs">
+                  View all
+                </ButtonLink>
+              )}
+            </div>
+            {overview.length ? (
+              <SimulationList simulations={overview.slice(0, 5)} />
+            ) : (
+              <EmptyState
+                title="No simulations yet"
+                description="Describe a business idea and we'll simulate how real customer profiles from your database might react."
+                action={<ButtonLink href="/simulations/new">Start your first simulation</ButtonLink>}
+              />
+            )}
+          </section>
+        </>
+      )}
     </div>
   );
 }
