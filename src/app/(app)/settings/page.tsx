@@ -4,6 +4,7 @@ import { SignOutButton } from "@/components/sign-out-button";
 import { Badge, Card, CardHeader, PageHeader, PageSkeleton } from "@/components/ui";
 import { getClaudeConfigStatus } from "@/lib/ai/claude";
 import { getCustomerAttributeCatalog } from "@/lib/customers/retrieval";
+import { isAuthDisabled } from "@/lib/env";
 import { getSessionUser, requirePageSession } from "@/lib/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -27,9 +28,9 @@ async function SettingsContent() {
       <PageHeader eyebrow="Settings" title="Settings" description="Your account, connected services and customer data." />
 
       <Card>
-        <CardHeader title="Account" action={<SignOutButton />} />
+        <CardHeader title="Account" action={isAuthDisabled() ? undefined : <SignOutButton />} />
         <dl className="divide-y divide-border">
-          <Row label="Email">{user?.email}</Row>
+          <Row label="Email">{isAuthDisabled() ? "Preview" : user?.email}</Row>
           <Row label="Member since">
             {user?.createdAt ? new Date(user.createdAt).toLocaleDateString("en-US", { dateStyle: "medium" }) : "—"}
           </Row>

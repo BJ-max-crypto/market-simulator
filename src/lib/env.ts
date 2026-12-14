@@ -26,7 +26,16 @@ export function getSupabasePublicKey(): string {
   return key;
 }
 
+/**
+ * Temporary switch so the workspace can be used without Sapian sign-in.
+ * Set AUTH_DISABLED=1 on the host. Unset it to restore Clerk.
+ */
+export function isAuthDisabled(): boolean {
+  return process.env.AUTH_DISABLED === "1";
+}
+
 /** Clerk replaces Supabase sign-in when both keys are present. */
 export function isClerkConfigured(): boolean {
+  if (isAuthDisabled()) return false;
   return Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && process.env.CLERK_SECRET_KEY);
 }
