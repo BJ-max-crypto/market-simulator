@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { isAuthDisabled, isClerkConfigured, missingSupabaseConfig } from "@/lib/env";
+import { isClerkConfigured, missingSupabaseConfig } from "@/lib/env";
 import { SAPIAN_APP_BASE_PATH } from "@/lib/sapian-auth";
 
 const PUBLIC_PATHS = ["/login"];
@@ -35,8 +35,9 @@ export async function proxy(request: NextRequest, event: unknown) {
     return NextResponse.redirect(url);
   }
 
-  // Temporary: the workspace is open, with no redirect to Sapian sign-in or /login.
-  if (isAuthDisabled()) {
+  // The publishable key is set, but the secret cannot complete a handshake.
+  // Sending people to accounts.sapian.io loops, and the local email form is not Sapian sign-in.
+  if (process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && !isClerkConfigured()) {
     const pathname = appPathname(request.nextUrl.pathname);
     if (pathname === "/login" || pathname.startsWith("/login/") || pathname === "/sign-up" || pathname.startsWith("/sign-up/")) {
       const url = request.nextUrl.clone();

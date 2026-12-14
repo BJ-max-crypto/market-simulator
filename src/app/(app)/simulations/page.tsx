@@ -2,15 +2,23 @@ import { requirePageSession } from "@/lib/session";
 import Form from "next/form";
 import { Suspense } from "react";
 import { SimulationList } from "@/components/simulation-list";
-import { Button, ButtonLink, EmptyState, Input, PageHeader, PageSkeleton } from "@/components/ui";
+import { Alert, Button, ButtonLink, EmptyState, Input, PageHeader, PageSkeleton } from "@/components/ui";
 import { listSimulationOverview } from "@/lib/data";
+import { savedDataUnavailableMessage } from "@/lib/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 async function History({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
   const { q } = await searchParams;
   const search = (Array.isArray(q) ? q[0] : q)?.trim().slice(0, 100) || undefined;
   const supabase = await createSupabaseServerClient();
-  const simulations = await listSimulationOverview(supabase, { search });
+  let simulations: Awaited<ReturnType<typeof listSimulationOverview>> = [];
+  let failed = false;
+  try {
+    simulations = await listSimulationOverview(supabase, { search });
+  } catch (error) {
+    console.error(error);
+    failed = true;
+  }
 
   return (
     <div className="space-y-8">
@@ -26,7 +34,11 @@ async function History({ searchParams }: { searchParams: Promise<{ q?: string | 
           Search
         </Button>
       </Form>
-      {simulations.length ? (
+      {failed ? (
+        <Alert tone="warning" title="Saved simulations are unavailable">
+          {savedDataUnavailableMessage()}
+        </Alert>
+      ) : simulations.length ? (
         <SimulationList simulations={simulations} />
       ) : search ? (
         <EmptyState title="No matching simulations" description={`Nothing matches "${search}".`} />

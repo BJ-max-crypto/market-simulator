@@ -1,20 +1,32 @@
 import { requirePageSession } from "@/lib/session";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Card, PageHeader, PageSkeleton } from "@/components/ui";
+import { Alert, Card, PageHeader, PageSkeleton } from "@/components/ui";
 import { listProjects } from "@/lib/data";
+import { savedDataUnavailableMessage } from "@/lib/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { NewProjectForm } from "./new-project-form";
 
 async function ProjectList() {
   const supabase = await createSupabaseServerClient();
-  const projects = await listProjects(supabase);
+  let projects: Awaited<ReturnType<typeof listProjects>> = [];
+  let failed = false;
+  try {
+    projects = await listProjects(supabase);
+  } catch (error) {
+    console.error(error);
+    failed = true;
+  }
 
   return (
     <div className="space-y-6">
       <PageHeader title="Projects" description="Group related business ideas and the simulations you run on them." />
-      <NewProjectForm autoFocus={projects.length === 0} />
-      {projects.length === 0 ? (
+      <NewProjectForm autoFocus={!failed && projects.length === 0} />
+      {failed ? (
+        <Alert tone="warning" title="Projects are unavailable">
+          {savedDataUnavailableMessage()}
+        </Alert>
+      ) : projects.length === 0 ? (
         <p className="text-sm text-muted">No projects yet. Create one to analyze your first business idea.</p>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">

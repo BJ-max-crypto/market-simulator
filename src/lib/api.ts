@@ -1,6 +1,5 @@
 import "server-only";
 import type { z } from "zod";
-import { isAuthDisabled } from "@/lib/env";
 import { getSessionUser, type SessionUser } from "@/lib/session";
 import { createSupabaseServerClient, type SupabaseServerClient } from "@/lib/supabase/server";
 
@@ -77,12 +76,5 @@ function validate<T extends z.ZodType>(value: unknown, schema: T): z.infer<T> {
 
 export function databaseError(error: { message: string; code?: string }, context: string): ApiError {
   console.error(`[db] ${context}:`, error.message, error.code ?? "");
-  if (isAuthDisabled() && (error.code === "42501" || error.code === "PGRST301")) {
-    return new ApiError(
-      503,
-      "database_error",
-      `Could not ${context}. The database only accepts a signed-in user, and sign-in is temporarily off.`,
-    );
-  }
   return new ApiError(500, "database_error", `Could not ${context}. Please try again.`);
 }
