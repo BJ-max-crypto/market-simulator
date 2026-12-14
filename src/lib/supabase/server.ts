@@ -1,25 +1,28 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { getSupabasePublicKey, getSupabaseUrl, isClerkConfigured } from "@/lib/env";
 
-export async function createSupabaseServerClient() {
-  const cookieStore = await cookies();
+export async function createSupabaseServerClient(): Promise<SupabaseClient> {
   // Supabase auth reads the clock synchronously (session expiry), which Cache
   // Components rejects during prerendering; per-user data is request-time only.
   await io();
+
+  // The cookie client touches supabase.auth, which throws once a Clerk access
+  // token is set. Clerk sessions use the token-only client instead.
+  if (isClerkConfigured()) {
+    return createClient(getSupabaseUrl(), getSupabasePublicKey(), {
+      accessToken: async () => {
+        const { auth } = await import("@clerk/nextjs/server");
+        return (await auth()).getToken();
+      },
+    });
+  }
+
+  const cookieStore = await cookies();
   return createServerClient(getSupabaseUrl(), getSupabasePublicKey(), {
-    // Clerk's session token is the Supabase credential. The auth namespace is
-    // unavailable on this client while this is set.
-    ...(isClerkConfigured()
-      ? {
-          accessToken: async () => {
-            const { auth } = await import("@clerk/nextjs/server");
-            return (await auth()).getToken();
-          },
-        }
-      : {}),
     cookies: {
       getAll() {
         return cookieStore.getAll();
@@ -37,4 +40,4 @@ export async function createSupabaseServerClient() {
   });
 }
 
-export type SupabaseServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
+export type SupabaseServerClient = SupabaseClient;
