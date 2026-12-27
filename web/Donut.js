@@ -49,6 +49,6 @@ export default function Donut({data:d}) {
     <div className="keys">{labels.map((l,i)=><span key={l}><em style={{background:colors[i]}}/>{l} {Math.round(d.percent[i])}%</span>)}</div>
     <p>Arc length shows each group's share of respondents.</p>
     <div className="keys">{d.groups.map(g=><button key={g.name} {...events(g.name)} aria-label={g.name+' sensitivity, n='+g.n+', score '+Math.round(g.score)+', range '+range(g)+', '+detail(g)}>{g.name} · {Math.round(g.share)}%</button>)}</div>
-    <table className="sr"><caption>Price sensitivity</caption><tbody>{[d,...d.groups].map(g=><tr key={g.name||'All'}><th>{g.name||'All'}</th><td>n={g.n}, share {Math.round(g.share??100)}%, score {Math.round(g.score)}, range {range(g)}, {detail(g)}</td></tr>)}</tbody></table>
+    <div className="sr"><table><caption>Price sensitivity</caption><tbody>{[d,...d.groups].map(g=><tr key={g.name||'All'}><th>{g.name||'All'}</th><td>n={g.n}, share {Math.round(g.share??100)}%, score {Math.round(g.score)}, range {range(g)}, {detail(g)}</td></tr>)}</tbody></table></div>
   </div>;
 }

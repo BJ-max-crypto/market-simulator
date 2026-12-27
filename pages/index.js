@@ -1,3 +1,4 @@
+import Baseline from '../web/Baseline';
 import Head from 'next/head';
 import { useState } from 'react';
 import examples from '../web/examples.json';
@@ -78,6 +79,7 @@ export default function Demo() {
   const home = () => go('History');
   const link = name => <button onClick={() => go(name)}>{name}</button>;
   const brand = <b className="brand">SIMULATE</b>;
+  if (email && page === "Baseline") return <Baseline home={home}/>;
   if (!email) return <>
     <Head><title>SIMULATE · Sign in</title></Head>
     <header className="center">{brand}</header>
@@ -104,6 +106,7 @@ export default function Demo() {
       <main>
         {page === 'History' && <>
           <h1>History</h1>
+          <button className="baselineLink" onClick={() => go("Baseline")}>Customer baseline · Price sensitivity →</button>
           <table><thead><tr><th>Idea</th><th>Source</th><th>Status</th><th>Intent</th></tr></thead>
             <tbody>{Object.entries(reports).map(([name, report]) =>
               <tr key={name}><td><button onClick={() => open(name)}>{notes[name].title}</button></td>
