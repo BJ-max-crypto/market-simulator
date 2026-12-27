@@ -42,6 +42,16 @@ def aggregate(rows):
     }
 
 
+def parse_output(text):
+    """Accept a single Markdown JSON block or plain JSON."""
+    text = text.strip()
+    if text.startswith("```") and text.endswith("```"):
+        opening, _, body = text.partition("\n")
+        if opening.strip().lower() in ("```json", "```"):
+            text = body[:-3]
+    return json.loads(text)
+
+
 class Messages:
     def __init__(self):
         self.tokens = 0
@@ -66,7 +76,7 @@ class Messages:
         self.cost += (incoming + 5 * outgoing) * (1 if model == HAIKU else 3) / 1_000_000
         if reply["stop_reason"] != "end_turn":
             raise ValueError("Incomplete response")
-        return json.loads(reply["content"][0]["text"])
+        return parse_output(reply["content"][0]["text"])
 
 
 def generate(idea, ask):

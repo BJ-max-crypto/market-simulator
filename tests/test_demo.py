@@ -37,3 +37,11 @@ def test_two_stage_report():
     assert report["failed_responses"] == 19
     assert report["overall"]["intent_pct"] == [100, 100]
     assert report["board_fixture"]["dissent"] == "Pilot"
+
+
+def test_parse_output():
+    from simulate_engine.demo import parse_output
+    assert parse_output('```json\n{"id":1}\n```') == {"id": 1}
+    assert parse_output('{"id":1}') == {"id": 1}
+    with pytest.raises(ValueError):
+        parse_output('extra prose {"id":1}')
