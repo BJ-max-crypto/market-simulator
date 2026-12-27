@@ -70,9 +70,9 @@ function Dashboard() {
       const response = await fetch('/workspace/api/run', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await getToken() },
-        body: JSON.stringify({ idea, id }), signal: AbortSignal.timeout(15000),
+        body: JSON.stringify({ idea, id, consent: 'beta-1' }), signal: AbortSignal.timeout(15000),
       });
-      if (response.status === 429) return setError('Run limit reached.');
+      if (response.status === 429) return setError('Your run limit or the daily beta limit has been reached.');
       if (!response.ok) throw new Error();
       setRequest(null);
       select(id);
@@ -96,9 +96,9 @@ function Dashboard() {
       {error && <p role="alert">{error}</p>}
       {!data ? (!error && 'Checking access…') : busy ? <section role="status">
         <h2>{sending ? 'Submitting…' : current?.status === 'running' ? 'Running stress test…' : 'Waiting for the worker…'}</h2>
-        <progress aria-label="Processing sample"/>
+        <progress aria-label="Processing stress test"/>
         {!sending && <button onClick={() => select(null)}>Back to dashboard</button>}
-      </section> : report ? <Report report={report} idea={current.ideas.idea_text} reset={() => {
+      </section> : report ? <Report title="Stress test report" resetLabel="Edit idea" report={report} idea={current.ideas.idea_text} reset={() => {
         setIdea(current.ideas.idea_text);
         setRequest(null);
         select(null);
@@ -111,22 +111,24 @@ function Dashboard() {
               <i key={i} style={{transform: 'rotate(' + (i*4) + 'deg) translateX(37px)'}}/>)}
           </div>
           <h1>Stress test<br/>an <em>idea.</em></h1>
-          <p>Explore sample objections, purchase intent ranges and a mock board’s verdict.</p>
+          <p>Explore possible objections and see where a simulated board disagrees.</p>
         </div>
         <form onSubmit={submit}>
-          <label htmlFor="idea">Describe a fictional idea</label>
+          <label htmlFor="idea">Describe your business idea</label>
           <textarea id="idea" required maxLength={1000} value={idea}
             onChange={e => { setRequest(null); setIdea(e.target.value); }}
             placeholder="What would you offer, who would use it, and why?"/>
-          <div className="row"><small>Fictional examples only · Saved to your account</small><small>{idea.length} / 1000</small></div>
+          <div className="row"><small>Saved to your account</small><small>{idea.length} / 1000</small></div>
           <div className="examples">Try
             {Object.entries(examples).map(([name, text]) =>
               <button type="button" key={name} onClick={() => { setRequest(null); setIdea(text); }}>{name}</button>)}
           </div>
 
+          <p>Leave out personal data and confidential details. Anthropic receives the idea text for analysis.</p>
+          <p><label className="consent"><input type="checkbox" required/> I agree to the <a href="/workspace/beta" target="_blank" rel="noopener">beta terms and privacy policy</a> and consent to sending my idea to Anthropic.</label></p>
           <button disabled={!idea.trim()}>Run stress test <span>→</span></button>
         </form>
-        <footer>150 mock personas · Random responses · No real demand data</footer>
+        <footer>20 synthetic personas · Claude Haiku and Sonnet · Experimental</footer>
         <section>
           <h2>Run history</h2>
           <p>{data.runs.filter(r => r.status !== 'failed').length} of {data.limit} slots used</p>

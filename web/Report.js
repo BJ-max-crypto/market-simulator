@@ -2,11 +2,11 @@ function range([low, high]) {
   return low + '–' + high + '%';
 }
 
-export default function Report({ report, idea, reset, resetLabel = 'Edit example' }) {
+export default function Report({ report, idea, reset, resetLabel = 'Edit example', title = 'Sample report' }) {
   const { limits, overall, segments, objections, board_fixture, failed_responses } = report;
   return <article>
     <span className="badge">{report.badge}</span>
-    <h1>Sample report</h1>
+    <h1>{title}</h1>
     <p>{idea}</p>
     <p> {limits.model === 'mock'
       ? 'Random mock responses and fixed board comments provide no evidence of real demand.'

@@ -18,12 +18,13 @@ export async function workspace(req, res, verify, db) {
       return res.status(403).end();
     }
     if (req.method === 'POST') {
+      if (req.body?.consent !== 'beta-1') return res.status(400).end();
       const { idea, id } = req.body ?? {};
       if (typeof idea !== 'string' || !idea.trim() || idea.length > 1000 ||
           !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) {
         return res.status(400).end();
       }
-      await db('rpc/enqueue_mock', { founder: owner, request_id: id, body: idea.trim() });
+      await db('rpc/enqueue_claude', { founder: owner, request_id: id, body: idea.trim() });
       return res.status(202).json({ id });
     }
     const runs = await db('runs?' + filter +

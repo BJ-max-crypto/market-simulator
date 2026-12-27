@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { workspace } from './access.mjs';
 
-async function request(user, founder, method = 'GET') {
+async function request(user, founder, method = 'GET', consent = 'beta-1') {
   const calls = [];
   const res = {
     setHeader() {}, end() {}, json() {},
@@ -10,7 +10,7 @@ async function request(user, founder, method = 'GET') {
   };
   await workspace({
     method, headers: { authorization: 'Bearer fixture' },
-    body: { id: crypto.randomUUID(), idea: 'Calendar', founder: 'user_B' },
+    body: { consent, id: crypto.randomUUID(), idea: 'Calendar', founder: 'user_B' },
   }, res, async () => user, async (path, args) => {
     calls.push({ path, args });
     return [founder];
@@ -30,6 +30,8 @@ test('reads and submissions use the verified owner', async () => {
   const read = await request('user_A', founder);
   assert.match(read.calls[1].path, /^runs\?owner_id=eq.user_A&/);
   const write = await request('user_A', founder, 'POST');
+  assert.equal((await request('user_A', founder, 'POST', null)).code, 400);
+  assert.equal(write.calls[1].path, 'rpc/enqueue_claude');
   assert.equal(write.code, 202);
   assert.equal(write.calls[1].args.founder, 'user_A');
 });

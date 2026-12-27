@@ -34,6 +34,7 @@ export default function Demo() {
           <button onClick={() => { show(true); window.scrollTo(0, 0); }}>View sample report →</button>
         </section>
         <footer>20 synthetic personas · {mock ? 'Random mock reactions' : 'Precomputed Claude reactions'}</footer>
+        <p><a href="/workspace/account">Invited founder? Stress test your own idea →</a></p>
       </>}
     </main>
   </>;
