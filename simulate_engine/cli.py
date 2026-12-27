@@ -9,13 +9,16 @@ from .engine import run
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("file", type=Path)
+    parser.add_argument("file", type=Path, help="JSON file or - for standard input")
     parser.add_argument("--n", type=int, default=150)
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--model", choices=["mock"], default="mock")
     args = parser.parse_args()
     try:
-        data = json.loads(args.file.read_text(encoding="utf-8"))
+        if args.file == Path("-"):
+            data = json.load(sys.stdin)
+        else:
+            data = json.loads(args.file.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
             raise ValueError("Expected a JSON object with an idea field")
         report = run(data.get("idea"), args.n, args.seed)

@@ -56,3 +56,12 @@ def test_cli(tmp_path):
     invalid = subprocess.run(command, capture_output=True, text=True)
     assert invalid.returncode == 2
     assert "nonempty" in invalid.stderr
+
+
+def test_cli_standard_input():
+    result = subprocess.run(
+        [sys.executable, "-m", "simulate_engine.cli", "-", "--n", "10"],
+        input=json.dumps({"idea": "A fictional example"}),
+        text=True, capture_output=True, check=True,
+    )
+    assert json.loads(result.stdout) == engine.run("A fictional example", 10, 1)
