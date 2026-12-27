@@ -1,0 +1,37 @@
+* {box-sizing:border-box}
+body {margin:0;background:#f7f6ef;color:#17223b;font:16px/1.5 Arial,sans-serif}
+header,.row {display:flex;justify-content:space-between;align-items:center}
+header {padding:20px 6%;border-bottom:1px solid #dbdbd4}
+header b {letter-spacing:2px;display:flex;align-items:center;gap:10px}
+header i {background:repeating-linear-gradient(115deg,#364adb 0 4px,transparent 4px 7px);width:30px;height:30px;border-radius:50%}
+main {width:min(730px,92%);margin:6vh auto;overflow-wrap:anywhere}
+.hero {position:relative}
+.orbit {position:absolute;right:3%;top:0;width:230px;height:230px;display:grid;place-items:center}
+.orbit i {position:absolute;width:74px;height:204px;border:1.4px solid #384bdf;border-radius:50%}
+h1 {font:normal clamp(52px,8vw,86px)/.96 Georgia;letter-spacing:-.055em;margin:22px 0}
+em,strong,header small {color:#3546cb}
+p {color:#50586a}
+.hero p {max-width:425px;width:61%;font-size:18px}
+form,section {background:white;border:1px solid #dadbd5;padding:clamp(18px,4vw,32px);border-radius:20px;margin:30px 0 18px;box-shadow:0 8px 24px #18244208}
+label {font-weight:bold;font-size:19px}
+textarea {display:block;width:100%;font:inherit;padding:16px;margin:14px 0 6px;min-height:122px;resize:vertical;border:1px solid #bcc2cd;border-radius:10px}
+small,footer,.examples {font-size:13px;color:#596277}
+footer {text-align:center}
+.examples {display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:18px 0 26px}
+button {background:#3446d3;color:white;font:bold 16px Arial;border:0;padding:16px 22px;border-radius:10px;width:100%;cursor:pointer}
+button:disabled {background:#606da8;cursor:default}
+button:hover:enabled {background:#2332aa;color:white}
+button span {float:right;font-size:21px;line-height:16px}
+.examples button,.badge {width:auto;background:#eef0ff;color:#3546ad;font:600 13px Arial;padding:8px 12px;border-radius:30px}
+strong {font:48px Georgia}
+section .row {border-top:1px solid #eee;padding:12px 0}
+h2 {font-size:20px;margin:28px 0 10px}
+h2:first-child {margin-top:0}
+.role {text-transform:capitalize;color:#17223b}
+progress {width:100%;accent-color:#3446d3}
+@media(max-width:620px){
+  .orbit {transform:scale(.49);transform-origin:top right;right:0}
+  .hero p {width:100%;font-size:16px}
+  main {margin-top:36px}
+  .examples button {padding:7px}
+}
