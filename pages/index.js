@@ -33,9 +33,9 @@ export default function Demo() {
   return <>
     <Head><title>SIMULATE · Sample stress tests</title></Head>
     <header><b><i/> SIMULATE</b><small>{mock ? 'Offline demo' : 'Claude demo'}</small></header>
-    <main>
-      {open ? <Report report={report} idea={examples[choice]} reset={() => show(false)}
-        resetLabel="Choose another example"/> : <>
+    <main className={open ? "results" : undefined}>
+      {open ? <Report choice={choice} report={report} idea={examples[choice]} reset={() => { show(false); window.scrollTo(0, 0); }}
+        /> : <>
         <div className="hero">
           <div className="orbit" aria-hidden="true">
             {Array.from({ length: 32 }, (_, i) =>
