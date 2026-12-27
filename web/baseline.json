@@ -1,0 +1,145 @@
+{
+  "file": "Untitled spreadsheet - Customers (1).csv",
+  "n": 550,
+  "score": 78.98363636363636,
+  "bounds": [
+    78.25454545454545,
+    79.68554545454546
+  ],
+  "counts": [
+    531,
+    19,
+    0
+  ],
+  "percent": [
+    96.54545454545455,
+    3.4545454545454546,
+    0.0
+  ],
+  "groups": [
+    {
+      "name": "Low",
+      "share": 30.90909090909091,
+      "small": false,
+      "n": 170,
+      "score": 83.70588235294117,
+      "bounds": [
+        82.58220588235294,
+        84.78823529411764
+      ],
+      "counts": [
+        169,
+        1,
+        0
+      ],
+      "percent": [
+        99.41176470588235,
+        0.5882352941176471,
+        0.0
+      ]
+    },
+    {
+      "name": "Medium",
+      "share": 40.72727272727273,
+      "small": false,
+      "n": 224,
+      "score": 77.74553571428571,
+      "bounds": [
+        76.86149553571428,
+        78.67879464285714
+      ],
+      "counts": [
+        219,
+        5,
+        0
+      ],
+      "percent": [
+        97.76785714285714,
+        2.232142857142857,
+        0.0
+      ]
+    },
+    {
+      "name": "High",
+      "share": 28.363636363636363,
+      "small": false,
+      "n": 156,
+      "score": 75.61538461538461,
+      "bounds": [
+        74.10897435897436,
+        77.0522435897436
+      ],
+      "counts": [
+        143,
+        13,
+        0
+      ],
+      "percent": [
+        91.66666666666667,
+        8.333333333333334,
+        0.0
+      ]
+    }
+  ],
+  "gap": {
+    "points": 8.09049773755656,
+    "high": "Low",
+    "low": "High",
+    "noise": false
+  },
+  "bins": [
+    0,
+    0,
+    0,
+    0,
+    4,
+    15,
+    47,
+    191,
+    251,
+    42
+  ],
+  "themes": [
+    {
+      "name": "Speed and delays",
+      "n": 83,
+      "percent": 15.090909090909092,
+      "terms": "slow delays delay delayed latency lag"
+    },
+    {
+      "name": "Complexity",
+      "n": 63,
+      "percent": 11.454545454545455,
+      "terms": "complex complexity complicated difficult confusing clunky"
+    },
+    {
+      "name": "Cost and fees",
+      "n": 51,
+      "percent": 9.272727272727273,
+      "terms": "price prices pricing cost costs costly fees fee expensive budget"
+    },
+    {
+      "name": "Reliability",
+      "n": 50,
+      "percent": 9.090909090909092,
+      "terms": "inconsistent unreliable crashes failures failure outages"
+    },
+    {
+      "name": "Transparency",
+      "n": 26,
+      "percent": 4.7272727272727275,
+      "terms": "opaque unclear transparency hidden"
+    }
+  ],
+  "read": 550,
+  "dropped": {},
+  "columns": [
+    "customer_id",
+    "price_sensitivity",
+    "purchase_likelihood",
+    "objections",
+    "pain_points"
+  ],
+  "seed": 1,
+  "draws": 2000
+}
