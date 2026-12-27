@@ -9,4 +9,6 @@ for i in {1..60}; do
 done
 cat tests/setup.sql migrations/*.sql tests/access.sql tests/queue.sql |
   docker exec -i "$db" psql -Xq -U postgres -v ON_ERROR_STOP=1
+cd ..
+node supabase/tests/worker.mjs "$db"
 echo "Database checks passed"
