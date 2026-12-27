@@ -1,19 +1,17 @@
-import { runMock } from '../../web/mock.mjs';
+import { verifyToken } from '@clerk/nextjs/server';
+import { database } from '../../web/queue.mjs';
+import { workspace } from '../../web/access.mjs';
 
 export const config = { api: { bodyParser: { sizeLimit: '8kb' } } };
 
-let active = 0;
-export default async function handler(req, res) {
-  res.setHeader('Cache-Control', 'no-store');
-  if (req.method !== 'POST') return res.status(405).end();
-  if (active >= 3) return res.status(429).end();
-  active++;
-  try {
-    const report = await runMock(req.body?.idea);
-    res.json(report);
-  } catch (error) {
-    res.status(error instanceof RangeError ? 400 : 503).end();
-  } finally {
-    active--;
-  }
+export default function handler(req, res) {
+  const origin = process.env.SIMULATE_ORIGIN ||
+    (process.env.VERCEL_URL ? 'https://' + process.env.VERCEL_URL : 'http://localhost:3000');
+  return workspace(req, res, async token => {
+    const claims = await verifyToken(token, {
+      secretKey: process.env.CLERK_SECRET_KEY,
+      authorizedParties: [origin],
+    });
+    if (claims.sid && claims.azp === origin && claims.sts !== 'pending') return claims.sub;
+  }, database);
 }

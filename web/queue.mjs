@@ -1,19 +1,27 @@
 import { runMock } from './mock.mjs';
 
 export async function rpc(name, args = {}) {
+  return database('rpc/' + name, args);
+}
+
+export async function database(path, args) {
   const key = process.env.SUPABASE_SECRET_KEY;
   const url = new URL(process.env.SUPABASE_URL);
   if (!key || url.protocol !== 'https:' || !url.hostname.endsWith('.supabase.co')) {
     throw new Error('Check Supabase server configuration');
   }
-  const response = await fetch(new URL('/rest/v1/rpc/' + name, url), {
-    method: 'POST',
+  const response = await fetch(new URL('/rest/v1/' + path, url), {
+    method: args ? 'POST' : 'GET',
     headers: { apikey: key, 'Content-Type': 'application/json' },
     body: JSON.stringify(args),
     redirect: 'error',
     signal: AbortSignal.timeout(10000),
   });
-  if (!response.ok) throw new Error('Queue request failed');
+  if (!response.ok) {
+    const error = await response.json().catch(() => null);
+    if (error?.message === 'Run limit reached') throw new RangeError('Quota');
+    throw new Error('Queue request failed');
+  }
   const text = await response.text();
   return text ? JSON.parse(text) : null;
 }

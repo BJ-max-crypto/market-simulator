@@ -1,0 +1,35 @@
+export async function workspace(req, res, verify, db) {
+  res.setHeader('Cache-Control', 'private, no-store');
+  if (!['GET', 'POST'].includes(req.method)) return res.status(405).end();
+  const token = req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];
+  if (!token) return res.status(401).end();
+  let owner;
+  try {
+    owner = await verify(token);
+    if (!/^user_[a-zA-Z0-9]+$/.test(owner)) return res.status(401).end();
+  } catch {
+    return res.status(401).end();
+  }
+
+  try {
+    const filter = 'owner_id=eq.' + owner;
+    const [founder] = await db('founders?' + filter + '&select=owner_id,invited_at,adult_confirmed_at,run_limit');
+    if (founder?.owner_id !== owner || !founder.invited_at || !founder.adult_confirmed_at) {
+      return res.status(403).end();
+    }
+    if (req.method === 'POST') {
+      const { idea, id } = req.body ?? {};
+      if (typeof idea !== 'string' || !idea.trim() || idea.length > 1000 ||
+          !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) {
+        return res.status(400).end();
+      }
+      await db('rpc/enqueue_mock', { founder: owner, request_id: id, body: idea.trim() });
+      return res.status(202).json({ id });
+    }
+    const runs = await db('runs?' + filter +
+      '&select=id,status,created_at,ideas(idea_text),reports(report)&order=created_at.desc');
+    return res.json({ limit: founder.run_limit, runs });
+  } catch (error) {
+    return res.status(error instanceof RangeError ? 429 : 503).end();
+  }
+}

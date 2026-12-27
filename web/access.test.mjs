@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { workspace } from './access.mjs';
+
+async function request(user, founder, method = 'GET') {
+  const calls = [];
+  const res = {
+    setHeader() {}, end() {}, json() {},
+    status(code) { this.code = code; return this; },
+  };
+  await workspace({
+    method, headers: { authorization: 'Bearer fixture' },
+    body: { id: crypto.randomUUID(), idea: 'Calendar', founder: 'user_B' },
+  }, res, async () => user, async (path, args) => {
+    calls.push({ path, args });
+    return [founder];
+  });
+  return { calls, code: res.code };
+}
+
+test('invalid identity and incomplete eligibility fail closed', async () => {
+  assert.equal((await request(null)).code, 401);
+  assert.equal((await request('user_A')).code, 403);
+  assert.equal((await request('user_A', { owner_id: 'user_A', invited_at: 1 })).code, 403);
+});
+
+test('reads and submissions use the verified owner', async () => {
+  const founder = { owner_id: 'user_A', invited_at: 1, adult_confirmed_at: 1 };
+  assert.equal((await request('user_B', founder)).code, 403);
+  const read = await request('user_A', founder);
+  assert.match(read.calls[1].path, /^runs\?owner_id=eq.user_A&/);
+  const write = await request('user_A', founder, 'POST');
+  assert.equal(write.code, 202);
+  assert.equal(write.calls[1].args.founder, 'user_A');
+});
