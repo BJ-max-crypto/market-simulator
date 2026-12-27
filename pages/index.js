@@ -1,3 +1,4 @@
+import { clerkConfig } from '../web/clerk-config.mjs';
 import Head from 'next/head';
 import { SignInButton, UserButton, useAuth } from '@clerk/nextjs';
 import { useEffect, useState } from 'react';
@@ -143,4 +144,8 @@ function Dashboard() {
       </>}
     </main>
   </>;
+}
+
+export function getServerSideProps() {
+  return { props: { clerk: clerkConfig(process.env) } };
 }
