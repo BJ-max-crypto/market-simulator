@@ -36,3 +36,4 @@ progress {width:100%;accent-color:#3446d3}
   .examples button {padding:7px}
 }
 .history {text-align:left;margin-top:8px;overflow-wrap:anywhere}
+.examples button[aria-pressed=true] {background:#3446d3;color:white}

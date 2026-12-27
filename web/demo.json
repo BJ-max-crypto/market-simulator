@@ -1,0 +1,191 @@
+{
+  "Bike rentals": {
+    "badge": "EXPERIMENTAL",
+    "limits": {
+      "note": "Mock stress test only. Random fixtures and word overlap provide no evidence of demand. Ranges show resampling only.",
+      "model": "mock",
+      "personas": 20,
+      "seed": 1,
+      "version": "0.1"
+    },
+    "failed_responses": 0,
+    "overall": {
+      "responses": 20,
+      "intent_pct": [
+        20.0,
+        60.0
+      ]
+    },
+    "segments": {
+      "Individuals": {
+        "responses": 9,
+        "intent_pct": [
+          0.0,
+          55.6
+        ]
+      },
+      "Teams": {
+        "responses": 11,
+        "intent_pct": [
+          27.3,
+          81.8
+        ]
+      }
+    },
+    "objections": [
+      {
+        "topic": "Price",
+        "pct": [
+          20.0,
+          60.0
+        ]
+      },
+      {
+        "topic": "Trust",
+        "pct": [
+          15.0,
+          55.0
+        ]
+      },
+      {
+        "topic": "Setup",
+        "pct": [
+          10.0,
+          45.0
+        ]
+      }
+    ],
+    "board_fixture": {
+      "finance": "Hold. Will anyone pay enough to cover costs?",
+      "operations": "Hold. Who handles onboarding?",
+      "dissent": "Pilot. A small trial could reveal switching barriers."
+    },
+    "single_prompt_baseline": "I definitely reject this. The recurring fee worries me."
+  },
+  "Team calendar": {
+    "badge": "EXPERIMENTAL",
+    "limits": {
+      "note": "Mock stress test only. Random fixtures and word overlap provide no evidence of demand. Ranges show resampling only.",
+      "model": "mock",
+      "personas": 20,
+      "seed": 1,
+      "version": "0.1"
+    },
+    "failed_responses": 0,
+    "overall": {
+      "responses": 20,
+      "intent_pct": [
+        15.0,
+        55.0
+      ]
+    },
+    "segments": {
+      "Individuals": {
+        "responses": 9,
+        "intent_pct": [
+          33.3,
+          88.9
+        ]
+      },
+      "Teams": {
+        "responses": 11,
+        "intent_pct": [
+          0.0,
+          27.3
+        ]
+      }
+    },
+    "objections": [
+      {
+        "topic": "Setup",
+        "pct": [
+          25.0,
+          75.0
+        ]
+      },
+      {
+        "topic": "Price",
+        "pct": [
+          15.0,
+          55.0
+        ]
+      },
+      {
+        "topic": "Trust",
+        "pct": [
+          0.0,
+          30.0
+        ]
+      }
+    ],
+    "board_fixture": {
+      "finance": "Hold. Will anyone pay enough to cover costs?",
+      "operations": "Hold. Who handles onboarding?",
+      "dissent": "Pilot. A small trial could reveal switching barriers."
+    },
+    "single_prompt_baseline": "Still undecided. Moving my work looks difficult."
+  },
+  "Meal kits": {
+    "badge": "EXPERIMENTAL",
+    "limits": {
+      "note": "Mock stress test only. Random fixtures and word overlap provide no evidence of demand. Ranges show resampling only.",
+      "model": "mock",
+      "personas": 20,
+      "seed": 1,
+      "version": "0.1"
+    },
+    "failed_responses": 0,
+    "overall": {
+      "responses": 20,
+      "intent_pct": [
+        20.0,
+        60.0
+      ]
+    },
+    "segments": {
+      "Individuals": {
+        "responses": 9,
+        "intent_pct": [
+          0.0,
+          66.7
+        ]
+      },
+      "Teams": {
+        "responses": 11,
+        "intent_pct": [
+          18.2,
+          72.7
+        ]
+      }
+    },
+    "objections": [
+      {
+        "topic": "Price",
+        "pct": [
+          20.0,
+          60.0
+        ]
+      },
+      {
+        "topic": "Trust",
+        "pct": [
+          20.0,
+          60.0
+        ]
+      },
+      {
+        "topic": "Setup",
+        "pct": [
+          5.0,
+          40.0
+        ]
+      }
+    ],
+    "board_fixture": {
+      "finance": "Hold. Will anyone pay enough to cover costs?",
+      "operations": "Hold. Who handles onboarding?",
+      "dissent": "Pilot. A small trial could reveal switching barriers."
+    },
+    "single_prompt_baseline": "Likely to buy. How is my information protected?"
+  }
+}
