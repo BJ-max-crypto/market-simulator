@@ -29,7 +29,7 @@ def test_two_stage_report():
             return {"0": "Would buy", "1": "Maybe", "unknown": "discard"}
         assert "unknown" not in data["texts"]
         assert len(data["references"]) == 3
-        return {"matches": {"0": [["buy"] * 3, "Trust"], "1": []},
+        return {"rows": [{"id": "0", "labels": ["buy"] * 3, "topic": "Trust"}],
                 "board": {"finance": "Hold", "operations": "Wait", "dissent": "Pilot"}}
 
     report = generate("Sample", ask)

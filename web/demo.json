@@ -2,74 +2,10 @@
   "Bike rentals": {
     "badge": "EXPERIMENTAL",
     "limits": {
-      "note": "Mock stress test only. Random fixtures and word overlap provide no evidence of demand. Ranges show resampling only.",
-      "model": "mock",
-      "personas": 20,
+      "model": "claude-haiku-4-5 / claude-sonnet-4-6",
       "seed": 1,
-      "version": "0.1"
-    },
-    "failed_responses": 0,
-    "overall": {
-      "responses": 20,
-      "intent_pct": [
-        20.0,
-        60.0
-      ]
-    },
-    "segments": {
-      "Individuals": {
-        "responses": 9,
-        "intent_pct": [
-          0.0,
-          55.6
-        ]
-      },
-      "Teams": {
-        "responses": 11,
-        "intent_pct": [
-          27.3,
-          81.8
-        ]
-      }
-    },
-    "objections": [
-      {
-        "topic": "Price",
-        "pct": [
-          20.0,
-          60.0
-        ]
-      },
-      {
-        "topic": "Trust",
-        "pct": [
-          15.0,
-          55.0
-        ]
-      },
-      {
-        "topic": "Setup",
-        "pct": [
-          10.0,
-          45.0
-        ]
-      }
-    ],
-    "board_fixture": {
-      "finance": "Hold. Will anyone pay enough to cover costs?",
-      "operations": "Hold. Who handles onboarding?",
-      "dissent": "Pilot. A small trial could reveal switching barriers."
-    },
-    "single_prompt_baseline": "I definitely reject this. The recurring fee worries me."
-  },
-  "Team calendar": {
-    "badge": "EXPERIMENTAL",
-    "limits": {
-      "note": "Mock stress test only. Random fixtures and word overlap provide no evidence of demand. Ranges show resampling only.",
-      "model": "mock",
       "personas": 20,
-      "seed": 1,
-      "version": "0.1"
+      "version": "0.2"
     },
     "failed_responses": 0,
     "overall": {
@@ -83,7 +19,7 @@
       "Individuals": {
         "responses": 9,
         "intent_pct": [
-          33.3,
+          22.2,
           88.9
         ]
       },
@@ -91,7 +27,7 @@
         "responses": 11,
         "intent_pct": [
           0.0,
-          27.3
+          45.5
         ]
       }
     },
@@ -99,82 +35,26 @@
       {
         "topic": "Setup",
         "pct": [
-          25.0,
-          75.0
+          10.0,
+          50.0
         ]
       },
       {
         "topic": "Price",
         "pct": [
-          15.0,
-          55.0
+          5.0,
+          45.0
         ]
       },
       {
         "topic": "Trust",
         "pct": [
-          0.0,
-          30.0
-        ]
-      }
-    ],
-    "board_fixture": {
-      "finance": "Hold. Will anyone pay enough to cover costs?",
-      "operations": "Hold. Who handles onboarding?",
-      "dissent": "Pilot. A small trial could reveal switching barriers."
-    },
-    "single_prompt_baseline": "Still undecided. Moving my work looks difficult."
-  },
-  "Meal kits": {
-    "badge": "EXPERIMENTAL",
-    "limits": {
-      "note": "Mock stress test only. Random fixtures and word overlap provide no evidence of demand. Ranges show resampling only.",
-      "model": "mock",
-      "personas": 20,
-      "seed": 1,
-      "version": "0.1"
-    },
-    "failed_responses": 0,
-    "overall": {
-      "responses": 20,
-      "intent_pct": [
-        20.0,
-        60.0
-      ]
-    },
-    "segments": {
-      "Individuals": {
-        "responses": 9,
-        "intent_pct": [
-          0.0,
-          66.7
-        ]
-      },
-      "Teams": {
-        "responses": 11,
-        "intent_pct": [
-          18.2,
-          72.7
-        ]
-      }
-    },
-    "objections": [
-      {
-        "topic": "Price",
-        "pct": [
-          20.0,
-          60.0
+          10.0,
+          45.0
         ]
       },
       {
-        "topic": "Trust",
-        "pct": [
-          20.0,
-          60.0
-        ]
-      },
-      {
-        "topic": "Setup",
+        "topic": "Need",
         "pct": [
           5.0,
           40.0
@@ -182,10 +62,145 @@
       }
     ],
     "board_fixture": {
-      "finance": "Hold. Will anyone pay enough to cover costs?",
-      "operations": "Hold. Who handles onboarding?",
-      "dissent": "Pilot. A small trial could reveal switching barriers."
+      "finance": "The pricing model shows potential but hidden fees, deductibles, and unclear bulk-rate scaling undermine confidence. We need transparent, audited cost structures before recommending budget allocation.",
+      "operations": "Availability during peak hours, repair turnaround times, and administrative overhead for team management remain unvalidated. Operationally, the service is promising but unproven at scale.",
+      "dissent": "While the board focuses on risks, the bundled repairs-plus-theft model genuinely addresses commuter pain points competitors don't. Early adoption could yield loyalty advantages worth the uncertainty."
+    }
+  },
+  "Team calendar": {
+    "badge": "EXPERIMENTAL",
+    "limits": {
+      "model": "claude-haiku-4-5 / claude-sonnet-4-6",
+      "seed": 1,
+      "personas": 20,
+      "version": "0.2"
     },
-    "single_prompt_baseline": "Likely to buy. How is my information protected?"
+    "failed_responses": 0,
+    "overall": {
+      "responses": 20,
+      "intent_pct": [
+        55.0,
+        95.0
+      ]
+    },
+    "segments": {
+      "Individuals": {
+        "responses": 9,
+        "intent_pct": [
+          33.3,
+          100.0
+        ]
+      },
+      "Teams": {
+        "responses": 11,
+        "intent_pct": [
+          54.5,
+          100.0
+        ]
+      }
+    },
+    "objections": [
+      {
+        "topic": "Setup",
+        "pct": [
+          30.0,
+          70.0
+        ]
+      },
+      {
+        "topic": "Price",
+        "pct": [
+          5.0,
+          45.0
+        ]
+      },
+      {
+        "topic": "Trust",
+        "pct": [
+          10.0,
+          45.0
+        ]
+      }
+    ],
+    "board_fixture": {
+      "finance": "Purchase intent is strong across segments, but recurring price sensitivity\u2014especially from small volunteer groups and individuals seeking free tiers\u2014signals that a freemium or tiered pricing model is essential to convert intent into revenue. Hidden-fee concerns could stall enterprise adoption.",
+      "operations": "Setup complexity, interface intuitiveness, and reliability under peak load are the dominant operational risks. Users are ready to buy but expect near-zero onboarding friction and real-time performance guarantees. Stability for large networks needs validation before scaling.",
+      "dissent": "The apparent enthusiasm may be misleading\u2014most respondents pair purchase intent with a material unresolved concern. Trust and privacy objections from a vocal subset could block organizational adoption entirely, and no respondent confirmed they had evaluated alternatives, suggesting this market may not be as uncontested as the data implies."
+    }
+  },
+  "Meal kits": {
+    "badge": "EXPERIMENTAL",
+    "limits": {
+      "model": "claude-haiku-4-5 / claude-sonnet-4-6",
+      "seed": 1,
+      "personas": 20,
+      "version": "0.2"
+    },
+    "failed_responses": 0,
+    "overall": {
+      "responses": 20,
+      "intent_pct": [
+        25.0,
+        70.0
+      ]
+    },
+    "segments": {
+      "Individuals": {
+        "responses": 9,
+        "intent_pct": [
+          22.2,
+          88.9
+        ]
+      },
+      "Teams": {
+        "responses": 11,
+        "intent_pct": [
+          9.1,
+          63.6
+        ]
+      }
+    },
+    "objections": [
+      {
+        "topic": "Setup",
+        "pct": [
+          10.0,
+          50.0
+        ]
+      },
+      {
+        "topic": "Price",
+        "pct": [
+          5.0,
+          45.0
+        ]
+      },
+      {
+        "topic": "Trust",
+        "pct": [
+          10.0,
+          45.0
+        ]
+      },
+      {
+        "topic": "Need",
+        "pct": [
+          0.0,
+          30.0
+        ]
+      },
+      {
+        "topic": "Other",
+        "pct": [
+          0.0,
+          15.0
+        ]
+      }
+    ],
+    "board_fixture": {
+      "finance": "Most respondents show price sensitivity; without transparent per-serving cost data and volume discount options, conversion from interest to revenue will be limited. The solo-cooking niche is narrow and may not justify infrastructure costs.",
+      "operations": "Delivery reliability and timing concerns appear repeatedly across both individual and team segments. Logistics must be hardened before scaling, and setup complexity for allergen and dietary customization adds operational overhead.",
+      "dissent": "Several respondents are close to committing despite unresolved concerns, suggesting strong underlying demand. Early adopters who value convenience over price may generate sufficient traction to validate the model before optimizing costs and trust features."
+    }
   }
 }

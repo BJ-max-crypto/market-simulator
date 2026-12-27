@@ -65,6 +65,28 @@ class Messages:
             "messages": [{"role": "user", "content": "<data>" +
                           json.dumps(data).replace("<", r"\u003c") + "</data>"}],
         }
+        if model == SONNET:
+            entry = {
+                "type": "object", "additionalProperties": False,
+                "properties": {
+                    "id": {"type": "string", "enum": list(data["texts"])},
+                    "labels": {"type": "array", "items": {"type": "string", "enum": list(LABELS)}},
+                    "topic": {"type": "string", "enum": list(TOPICS)},
+                },
+                "required": ["id", "labels", "topic"],
+            }
+            roles = ["finance", "operations", "dissent"]
+            schema = {
+                "type": "object", "additionalProperties": False,
+                "properties": {
+                    "rows": {"type": "array", "items": entry},
+                    "board": {"type": "object", "additionalProperties": False,
+                              "properties": {role: {"type": "string"} for role in roles},
+                              "required": roles},
+                },
+                "required": ["rows", "board"],
+            }
+            payload["output_config"] = {"format": {"type": "json_schema", "schema": schema}}
         req = Request("https://api.anthropic.com/v1/messages", json.dumps(payload).encode(),
                       {"x-api-key": os.environ["ANTHROPIC_API_KEY"], "anthropic-version": "2023-06-01",
                        "content-type": "application/json"})
@@ -93,18 +115,17 @@ def generate(idea, ask):
     if not texts:
         raise ValueError("Empty reactions")
     anchors = [dict(zip(LABELS, group)) for group in zip(*REFERENCES)]
-    analysis = ask(SONNET, 'For each reaction choose the closest meaning in each of three reference '
-                   'sets. Return {"matches":{"id":[["label","label","label"],"topic"]},'
-                   '"board":{"finance":"...","operations":"...","dissent":"..."}}. '
-                   'Use one listed topic. Give concrete skeptical verdicts and a dissenting view.',
+    analysis = ask(SONNET, "Return one row per reaction with its exact ID, exactly three labels "
+                   "(one closest meaning per reference set in order) and one topic. "
+                   "Give concise skeptical board verdicts and a dissenting view.",
                    {"idea": idea, "texts": texts, "references": anchors, "topics": TOPICS})
     rows = []
-    for key in texts:
-        match = analysis["matches"].get(key)
-        if isinstance(match, list) and len(match) == 2 and match[1] in TOPICS:
-            rating = classify(match[0])
-            if rating:
-                rows.append((profiles[key][0], rating, match[1]))
+    counts = Counter(row["id"] for row in analysis["rows"])
+    for row in analysis["rows"]:
+        key = row["id"]
+        rating = classify(row["labels"])
+        if key in texts and counts[key] == 1 and rating and row["topic"] in TOPICS:
+            rows.append((profiles[key][0], rating, row["topic"]))
     report = aggregate(rows)
     board = analysis["board"]
     roles = ("finance", "operations", "dissent")
