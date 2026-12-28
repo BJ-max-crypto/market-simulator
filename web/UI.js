@@ -9,3 +9,16 @@ export function RangeBar({score,bounds}){
 export function StackedBar({percent,colors}){
   return <div className="stack" aria-hidden="true">{percent.map((p,i)=><span key={i} style={{width:p+'%',background:colors[i]}}/>)}</div>;
 }
+
+export function TextInput(props){
+  return <input {...props}/>;
+}
+export function ProgressBar({step,total}){
+  return <><progress aria-label="Intake progress" max={total} value={step}/>
+    <small>Step {step+1} of {total}</small></>;
+}
+export function EmptyState({children}){return <p role="status">{children}</p>}
+export function ErrorState({id,retry}){
+  return <div role="alert">The sample failed to load. Check your connection and retry.
+    <p>Request ID · {id}</p><Button onClick={retry}>Retry</Button></div>;
+}

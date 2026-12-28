@@ -1,131 +1,108 @@
-import Baseline from '../web/Baseline';
 import Head from 'next/head';
-import { useState } from 'react';
-import examples from '../web/examples.json';
-import reports from '../web/demo.json';
-import { notes, Method } from '../web/ReportInfo';
+import {useEffect,useRef,useState} from 'react';
+import Welcome from '../web/Welcome';
+import Intake from '../web/Intake';
+import {restore} from '../web/intake.mjs';
+import {Button,TextInput,EmptyState,ErrorState} from '../web/UI';
 
-const steps = [
-  ['What problem are you solving?', 'Late invoices'],
-  ['Who has this problem?', 'Independent designers'],
-  ['What do you offer?', 'Invoice reminders'],
-  ['How do customers solve it today?', 'Manual emails'],
-  ['What makes your solution different?', 'Adaptive timing'],
-  ['What would you charge?', '$12 per month'],
-  ['How many synthetic customers?', '20'],
-];
+const key='simulate.draft.v1';
 
-function Draft({ answers, update, close }) {
-  const [step, move] = useState(0);
-  const [error, warn] = useState('');
-  const review = step === steps.length;
-  function advance(event) {
-    event.preventDefault();
-    if (review) return close();
-    if (!answers[step].trim()) return warn('Enter an answer to continue.');
-    warn('');
-    move(step + 1);
-  }
-  return <main className="draft">
-    <div className="progress">{review ? 'Review' : (step + 1) + ' of ' + steps.length}
-      <progress value={step + 1} max={steps.length} aria-label="Idea setup"/>
-    </div>
-    <form onSubmit={advance} key={step}>
-      {review ? <>
-        <h1>Review your idea</h1>
-        <dl>{steps.map(([question], i) => <div key={question}>
-          <dt>{question}</dt><dd>{answers[i]}</dd>
-        </div>)}</dl>
-      </> : <>
-        <h1><label htmlFor="answer">{steps[step][0]}</label></h1>
-        <input id="answer" autoFocus type={step === 6 ? 'number' : 'text'}
-          min="1" max="500" maxLength={150} placeholder={'e.g. ' + steps[step][1]}
-          value={answers[step]} onChange={event => {
-            warn('');
-            update(answers.map((value, i) => i === step ? event.target.value : value));
-          }}/>
-        {error && <p role="alert">{error}</p>}
-      </>}
-      <p>Fictional ideas only. Private runs are paused. Your draft stays here until you exit or refresh.</p>
-      <div className="actions">
-        <button type="button" onClick={() => { warn(''); step ? move(step - 1) : close(); }}>← Back</button>
-        <button className="primary">{review ? 'Keep draft' : step === 6 ? 'Review idea' : 'Continue'}</button>
-      </div>
-    </form>
+function Access({open,back}){
+  return <main className="flow">
+    <h1>Open the sample</h1>
+    <p>Use a fictional email for demo access. No account is created. Your email stays in memory, and the sample uses existing profiles.</p>
+    <form onSubmit={e=>{e.preventDefault();open(e.currentTarget.elements.email.value)}}>
+      <label htmlFor="email">Demo email</label>
+      <TextInput type="email" id="email" name="email" required autoComplete="off" placeholder="founder@example.com"/>
+      <Button className="primary" type="submit">Open sample report</Button>
+    </form><Button onClick={back}>← Review draft</Button>
   </main>;
 }
 
-export default function Demo() {
-  const [email, setEmail] = useState('');
-  const [page, setPage] = useState('History');
-  const [answers, update] = useState(steps.map((_, i) => i === 6 ? '20' : ''));
-  const [choice, choose] = useState('');
-  const [View, load] = useState(null);
-  function go(name) {
-    setPage(name);
-    window.scrollTo(0, 0);
+function Account({clear,hasData}){
+  const [confirm,set]=useState(false);
+  return <main className="flow"><h1>Account and data</h1>
+    <p>Demo mode · No hosted account. Deleting clears this tab’s draft, email and sample history.</p>
+    {!hasData?<EmptyState>No local data to delete.</EmptyState>:confirm?
+      <><p>Delete all demo data from this tab? This cannot be undone.</p>
+        <div className="controls"><Button onClick={()=>{clear();set(false)}}>Confirm deletion</Button>
+          <Button onClick={()=>set(false)}>Cancel</Button></div></>:
+      <Button onClick={()=>set(true)}>Delete my data</Button>}
+  </main>;
+}
+
+export default function Demo({initial='Home'}){
+  const [page,setPage]=useState(initial);
+  const [answers,setAnswers]=useState(()=>restore(null));
+  const [saved,setSaved]=useState(false);
+  const [email,setEmail]=useState('');
+  const [seen,setSeen]=useState(false);
+  const [View,setView]=useState(null);
+  const request=useRef('');
+  const origin=useRef('Home');
+  const draft=answers.some(Boolean);
+  useEffect(()=>{
+    try {setAnswers(restore(sessionStorage.getItem(key)));setSaved(true)}
+    catch {setSaved(false)}
+  },[]);
+  function update(index,value){
+    const next=answers.map((a,i)=>i===index?value:a);
+    setAnswers(next);
+    try {sessionStorage.setItem(key,JSON.stringify(next));setSaved(true)}
+    catch {setSaved(false)}
   }
-  async function open(name) {
-    choose(name);
+  function clear(){
+    try {sessionStorage.removeItem(key)}
+    catch {setPage('Storage error');return}
+    setAnswers(restore(null));setEmail('');setSeen(false);
+  }
+  function go(name){
+    request.current='';
+    setPage(name);
+    window.scrollTo(0,0);
+  }
+  const start=()=>go('Draft');
+  const back=()=>go(origin.current);
+  async function sample(){
+    if(page!=='Error')origin.current=page==='Access'?'Draft':page;
     go('Loading');
-    try {
-      const module = await import('../web/Report');
-      load(() => module.default);
-      setPage(current => current === 'Loading' ? 'Report' : current);
-    } catch {
-      setPage(current => current === 'Loading' ? 'Error' : current);
+    const id=crypto.randomUUID();
+    request.current=id;
+    try{
+      const module=await import('../web/Baseline');
+      if(id!==request.current)return;
+      setView(()=>module.default);
+      setSeen(true);go('Report');
+    }catch{
+      if(id===request.current)setPage('Error');
     }
   }
-  const home = () => go('History');
-  const link = name => <button onClick={() => go(name)}>{name}</button>;
-  const brand = <b className="brand">SIMULATE</b>;
-  if (email && page === "Baseline") return <Baseline home={home}/>;
-  if (!email) return <>
-    <Head><title>SIMULATE · Sign in</title></Head>
-    <header className="center">{brand}</header>
-    <main>
-      <h1>Sign in</h1>
-      <p id="privacy">Demo access. Use a sample email. It stays on this page until you exit or refresh.</p>
-      <form className="login" onSubmit={event => {
-        event.preventDefault();
-        setEmail(event.currentTarget.elements.email.value.trim());
-      }}>
-        <input type="email" aria-label="Email address" id="email" required autoComplete="email"
-          placeholder="Email address" maxLength={254} aria-describedby="privacy"/>
-        <button className="primary">Continue with email</button>
-      </form>
-    </main>
-  </>;
-  return <>
+  if(page==='Report' && View)return <View home={back} again={start}/>;
+  const link=name=><Button onClick={()=>go(name)}>{name}</Button>;
+  return <div className="shell">
     <Head><title>{page} · SIMULATE</title></Head>
-    {page === 'Draft' ? <Draft answers={answers} update={update} close={home}/> :
-    <div className="workspace">
-      <header><button onClick={home}><i aria-hidden="true"/>{brand}</button>
-        <nav>{link('Methods')}<button className="outline" onClick={() => go('Account')}>Account</button></nav>
-      </header>
-      <main>
-        {page === 'History' && <>
-          <h1>History</h1>
-          <button className="baselineLink" onClick={() => go("Baseline")}>Customer baseline · Price sensitivity →</button>
-          <table><thead><tr><th>Idea</th><th>Source</th><th>Status</th><th>Intent</th></tr></thead>
-            <tbody>{Object.entries(reports).map(([name, report]) =>
-              <tr key={name}><td><button onClick={() => open(name)}>{notes[name].title}</button></td>
-                <td>Sample</td><td>Done</td><td>{report.overall.intent_pct.join('–')}%</td></tr>)}
-            </tbody>
-          </table>
-          <button className="primary" onClick={() => go('Draft')}>{answers.some((a,i) => i < 6 && a) ? 'Resume draft' : 'Draft an idea'}</button>
-          <p>Experimental · Select a sample to explore precomputed results. Private runs are paused.</p>
-        </>}
-        {page === 'Loading' && <div role="status">Opening sample report… <progress aria-label="Loading report"/></div>}
-        {page === 'Error' && <><p role="alert">Couldn’t load the report. Check your connection.</p><button className="primary" onClick={() => open(choice)}>Retry</button></>}
-        {page === 'Report' && View && <View choice={choice} report={reports[choice]} idea={examples[choice]} reset={home}/>}
-        {page === 'Methods' && <><h1>Methods</h1><Method limits={reports[Object.keys(reports)[0]].limits}/></>}
-        {page === 'Account' && <><h1>Account</h1><p>{email}</p><button className="primary" onClick={() => {
-          setEmail(''); update(steps.map((_, i) => i === 6 ? '20' : '')); choose(''); home();
-        }}>Exit demo</button></>}
-        {page === 'Privacy' && <><h1>Privacy</h1><p>Email and draft answers stay in memory until you exit or refresh. Only fictional sample reports are available.</p></>}
-      </main>
-      <footer>{brand}<nav>{link('History')}{link('Account')}{link('Methods')}{link('Privacy')}</nav></footer>
-    </div>}
-  </>;
+    <header><Button className="brand" onClick={()=>go('Home')}>SIMULATE</Button>
+      <nav>{link('History')}{link('Account')}</nav></header>
+    {page==='Home' && <Welcome start={start} sample={sample} draft={draft}/>}
+    {page==='Draft' && <Intake answers={answers} update={update} leave={()=>go('Home')} saved={saved}
+      run={()=>email?sample():go('Access')}/>}
+    {page==='Access' && <Access back={start} open={value=>{setEmail(value);sample()}}/>}
+    {page==='History' && <main className="flow"><h1>History</h1>
+      {!draft && !seen && <EmptyState>No drafts or viewed reports in this tab.</EmptyState>}
+      {draft && <div><Button onClick={start}>Resume draft →</Button></div>}
+      <Button onClick={sample}>{seen?'Reopen':'Explore'} customer baseline · Sample ↗</Button>
+    </main>}
+    {page==='Account' && <Account clear={clear} hasData={draft||email||seen}/>}
+    {page==='Storage error' && <main role="alert">Browser storage is blocked. Close this tab to clear session data.</main>}
+    {page==='Loading' && <main role="status">Opening the sample report… <Button onClick={back}>Cancel</Button></main>}
+    {page==='Error' && <main><ErrorState id={request.current} retry={sample}/></main>}
+    {page==='Methods' && <main className="flow"><h1>Methods</h1>
+      <p>The sample averages purchase likelihood across synthetic profiles. Its ranges reflect resampling within the file. Real-world demand remains unknown.</p>
+      <p>Backtest results: not yet published.</p><Button onClick={sample}>View sample and methods</Button></main>}
+    {page==='Privacy and terms' && <main className="flow"><h1>Privacy and terms</h1>
+      <p>Experimental demo for adults aged 18 and over. Use fictional examples only. Results are a stress test, not advice.</p>
+      <p>The demo saves draft answers in this tab’s session storage and keeps the demo email in memory. Delete them in Account. No draft is sent to AI providers in this demo.</p>
+      <p>Live simulations would send idea text to AI providers. They remain disabled pending beta terms and privacy review.</p></main>}
+    <footer><small>Demo · Private runs paused</small><nav>{link('Methods')}{link('Privacy and terms')}</nav></footer>
+  </div>;
 }
