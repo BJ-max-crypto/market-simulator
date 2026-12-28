@@ -63,3 +63,21 @@
  .hist {gap:0}
  .hist span {margin-inline:1px}
 }
+:focus-visible {outline:2px solid #1f4fd8;outline-offset:4px}
+.scrollTable {overflow-x:auto}
+.baseline .board,.fix {border-top:1px solid var(--line);padding:8px 0}
+.baseline summary {font:500 16px/1.5 system-ui;padding:8px 0}
+.baseline summary::marker {color:#1f4fd8}
+.baseline main {padding-top:8px}
+.baseline .titleline {margin-top:8px}
+.baseline .pair {padding:16px 0}
+.baseline h2 {font-size:20px}
+.baseline .metric strong {font-size:28px}
+.baseline .titleline span,.baseline .wheel,.baseline .wheel p {font-size:12px}
+.baseline button:disabled {cursor:default;color:var(--muted)}
+@media(min-width:981px) and (max-height:820px){
+ .disc {width:268px}
+ .baseline .overview p {margin:8px 0}
+ .baseline h3,.split {margin-top:12px}
+ .split {margin-bottom:12px;padding:8px 0}
+}

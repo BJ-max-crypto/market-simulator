@@ -1,3 +1,5 @@
+import {Badge,Table,RangeBar,StackedBar,Button} from './UI';
+import {Board,Fixes,Sharing} from './Evidence';
 import Head from 'next/head';
 import d from './baseline.json';
 import Donut, {labels,colors,range} from './Donut';
@@ -7,13 +9,13 @@ function Overview(){
   const gap=d.gap;
   return <section className="overview">
     <h2>Purchase likelihood</h2>
-    <div className="metric"><strong>{round(d.score)} / 100</strong>95% range {range(d)}</div>
+    <div className="metric"><strong>{round(d.score)} / 100</strong>95% range {range(d)} · n={d.n}</div>
     <div className="split">{labels.map((l,i)=><div key={l}>
       <em style={{background:colors[i]}}/>{l}<strong>{round(d.percent[i])}%</strong>n={d.counts[i]}
     </div>)}</div>
     {gap && <p><b>Largest gap · {round(gap.points)} points</b> between {gap.high.toLowerCase()} and {gap.low.toLowerCase()} price sensitivity.
       {gap.noise && ' Ranges overlap — difference not distinguishable from noise.'}</p>}
-    <h3>Summary written by AI from the data above</h3>
+    <h3>Sample · Summary written by AI from the data above</h3>
     <div>{d.counts[0]} of {d.n} profiles meet the optimistic threshold. {d.counts[2]===0?'None fall below the skeptical threshold. ':''}
     The range describes variation within these profiles and cannot establish demand for a specific idea.</div>
   </section>;
@@ -21,14 +23,14 @@ function Overview(){
 
 function Groups(){
   return <section><h2>By price sensitivity</h2>
-    <table><thead><tr><th>Group</th><th>n</th><th>Score · 95% range</th><th>Score on 0–100</th><th>Optimistic / Neutral / Skeptical</th></tr></thead>
+    <Table><thead><tr><th>Group</th><th>n</th><th>Score · 95% range</th><th>Score on 0–100</th><th>Optimistic / Neutral / Skeptical</th></tr></thead>
     <tbody>{d.groups.map(g=><tr key={g.name}>
       <th>{g.name}{g.small && <small> · low sample</small>}</th><td>{g.n}</td>
       <td><b>{round(g.score)}</b> ({range(g)})</td>
-      <td><div className="axis"><span style={{left:g.bounds[0]+'%',width:(g.bounds[1]-g.bounds[0])+'%'}}/><b style={{left:g.score+'%'}}/></div></td>
-      <td><div className="stack">{g.percent.map((p,i)=><span key={i} style={{width:p+'%',background:colors[i]}}/>)}</div>
+      <td><RangeBar {...g}/></td>
+      <td><StackedBar percent={g.percent} colors={colors}/>
       {g.percent.map(p=>round(p)+'%').join(' / ')}</td>
-    </tr>)}</tbody></table>
+    </tr>)}</tbody></Table>
   </section>;
 }
 
@@ -58,20 +60,20 @@ function Methods(){
   </section>;
 }
 
-export default function Baseline({home}){
+export default function Baseline({home,again=home}){
   return <div className="baseline"><Head><title>Customer baseline · SIMULATE</title></Head>
     <main>
-      <button onClick={home}>← History</button>
-      <div className="titleline"><h1>Customer baseline</h1><span>EXPERIMENTAL</span></div>
-      <p>{d.n} respondents · Simulated results. Not a prediction.</p>
+      <button onClick={home}>← Back</button>
+      <div className="titleline"><h1>Customer baseline</h1><Badge/></div>
+      <p>Sample · Date unavailable · {d.n} respondents · Simulated results. Not a prediction.</p>
       <div className="pair"><Donut data={d}/><Overview/></div>
-      <Groups/>
+      <Board/><Fixes themes={d.themes}/><Groups/>
       <div className="pair"><Distribution/>
         {d.themes.length>0 && <section><h2>Recurring objections</h2>
           <p>One count per profile per theme across objections and pain points. Themes can overlap.</p>
           {d.themes.map(t=><div className="theme" key={t.name}>{t.name}<span>n={t.n} · <b>{round(t.percent)}%</b></span></div>)}</section>}
       </div>
-      <Methods/>
+      <Methods/><Sharing data={d}/><Button onClick={again}>Run again · Open intake →</Button>
     </main>
   </div>;
 }

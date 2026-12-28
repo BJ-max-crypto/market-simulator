@@ -1,3 +1,4 @@
+import {Tooltip} from './UI';
 import {useState} from 'react';
 import {arcs} from './arcs.mjs';
 
@@ -24,7 +25,7 @@ function Segment({g,active,events}) {
   </g>;
 }
 
-export default function Donut({data:d}) {
+export default function DonutChart({data:d}) {
   const [active,set]=useState(null);
   const selected=d.groups.find(g=>g.name===active);
   const events=name=>({
@@ -39,16 +40,16 @@ export default function Donut({data:d}) {
         {!selected && <g textAnchor="middle" pointerEvents="none">
           <text x="160" y="115">Simulation score</text>
           <text x="160" y="176"><tspan fontSize="56" fontWeight="600" fill="#111418">{Math.round(d.score)}</tspan> / 100</text>
-          <text x="160" y="208">95% range {range(d)}</text>
+          <text x="160" y="208">95% range {range(d)}</text><text x="160" y="230">n={d.n}</text>
         </g>}
       </svg>
-      {selected && <div role="tooltip"><strong>{active} sensitivity · n={selected.n}</strong>
+      {selected && <Tooltip><strong>{active} sensitivity · n={selected.n}</strong>
         <div>Score {Math.round(selected.score)}</div>95% range {range(selected)}
-        {labels.map((l,i)=><div key={l}>{l} {Math.round(selected.percent[i])}%</div>)}</div>}
+        {labels.map((l,i)=><div key={l}>{l} {Math.round(selected.percent[i])}%</div>)}</Tooltip>}
     </div>
     <div className="keys">{labels.map((l,i)=><span key={l}><em style={{background:colors[i]}}/>{l} {Math.round(d.percent[i])}%</span>)}</div>
     <p>Arc length shows each group's share of respondents.</p>
-    <div className="keys">{d.groups.map(g=><button key={g.name} {...events(g.name)} aria-label={g.name+' sensitivity, n='+g.n+', score '+Math.round(g.score)+', range '+range(g)+', '+detail(g)}>{g.name} · {Math.round(g.share)}%</button>)}</div>
+    <div className="keys">{d.groups.map(g=><button style={{opacity:active && active!==g.name ? .35 : 1}} key={g.name} {...events(g.name)} aria-label={g.name+' sensitivity, n='+g.n+', score '+Math.round(g.score)+', range '+range(g)+', '+detail(g)}>{g.name} · {Math.round(g.share)}%</button>)}</div>
     <div className="sr"><table><caption>Price sensitivity</caption><tbody>{[d,...d.groups].map(g=><tr key={g.name||'All'}><th>{g.name||'All'}</th><td>n={g.n}, share {Math.round(g.share??100)}%, score {Math.round(g.score)}, range {range(g)}, {detail(g)}</td></tr>)}</tbody></table></div>
   </div>;
 }
