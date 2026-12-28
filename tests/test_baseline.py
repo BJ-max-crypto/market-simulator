@@ -44,3 +44,20 @@ def test_ranking_and_keywords(high,noise):
     assert d["gap"]["noise"] == noise and d["gap"]["points"] == high-20
     assert [g["small"] for g in d["groups"]] == [False,False,True]
     assert d["themes"][0]["n"] == 44 and d["themes"][0]["percent"] == 100
+
+def test_empty_and_single_groups():
+    from results_source import CsvResultsSource
+    from baseline import statistics
+    with pytest.raises(ValueError):
+        statistics([])
+    with pytest.raises(ValueError):
+        interval([])
+    with pytest.raises(ValueError):
+        summarize([])
+    batch = CsvResultsSource(StringIO(HEADER+"\na,Low,40\nb,Medium,\n")).load()
+    assert batch.rows[0].score == 40 and len(batch.rows) == 1
+    result = statistics(batch.rows)
+    assert result['bounds'] == [40,40]
+    assert result['counts'] == [0,1,0]
+    assert len(result['groups']) == 1 and result['groups'][0]['small']
+    assert result['gap'] is None

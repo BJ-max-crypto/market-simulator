@@ -1,5 +1,5 @@
 """Build the browser-safe baseline snapshot with python baseline.py path/to/file.csv."""
-import csv
+from results_source import CsvResultsSource, Respondent, ResultsSource
 import json
 import random
 import re
@@ -10,7 +10,6 @@ from typing import TextIO
 
 SEED = 1
 DRAWS = 2000
-REQUIRED = ["customer_id", "price_sensitivity", "purchase_likelihood"]
 KEYWORDS = {
     "Cost and fees": "price prices pricing cost costs costly fees fee expensive budget",
     "Complexity": "complex complexity complicated difficult confusing clunky",
@@ -24,6 +23,8 @@ KEYWORDS = {
 
 def interval(values: list[int]) -> list[float]:
     rng = random.Random(SEED)
+    if not values:
+        raise ValueError("Empty sample")
     n = len(values)
     means = sorted(sum(rng.choices(values, k=n))/n for _ in range(DRAWS))
     bounds = []
@@ -34,43 +35,26 @@ def interval(values: list[int]) -> list[float]:
     return bounds
 
 def summarize(values: list[int]) -> dict:
+    if not values:
+        raise ValueError("Empty sample")
     n = len(values)
     counts = [sum(v >= 60 for v in values), sum(40 <= v < 60 for v in values),
               sum(v < 40 for v in values)]
     return dict(n=n, score=sum(values)/n, bounds=interval(values), counts=counts,
                 percent=[100*c/n for c in counts])
 
-def analyze(source: TextIO) -> dict:
-    reader = csv.DictReader(source, strict=True)
-    fields = reader.fieldnames or []
-    if len(set(fields)) != len(fields) or not set(REQUIRED).issubset(fields):
-        raise ValueError("Missing or duplicate column")
-    reasons = [k for k in ("objections", "pain_points") if k in fields]
-    seen = set()
-    dropped = Counter()
+def statistics(rows: list[Respondent]) -> dict:
     themes = Counter()
     groups = defaultdict(list)
     bins = [0]*10
-    for row in reader:
-        uid, group, raw = [(row[k] or "").strip() for k in REQUIRED]
-        if None in row or None in row.values():
-            dropped["column count"] += 1
-        elif not uid or uid in seen:
-            dropped["missing or repeated ID"] += 1
-        elif group not in ("Low", "Medium", "High"):
-            dropped["invalid sensitivity"] += 1
-        elif not re.fullmatch("[0-9]{1,3}", raw) or int(raw)>100:
-            dropped["invalid likelihood"] += 1
-        else:
-            seen.add(uid)
-            score = int(raw)
-            groups[group].append(score)
-            bins[min(9,score//10)] += 1
-            words = set(re.findall("[a-z]+", " ".join(row[k] for k in reasons).lower()))
-            for name, terms in KEYWORDS.items():
-                if words.intersection(terms.split()):
-                    themes[name] += 1
-    n = len(seen)
+    for row in rows:
+        groups[row.group].append(row.score)
+        bins[min(9, row.score//10)] += 1
+        words = set(re.findall("[a-z]+", row.reasons.lower()))
+        for name, terms in KEYWORDS.items():
+            if words.intersection(terms.split()):
+                themes[name] += 1
+    n = len(rows)
     if not n:
         raise ValueError("No valid respondents")
     stats = [dict(name=k, share=100*len(v)/n, small=len(v)<15, **summarize(v))
@@ -85,8 +69,17 @@ def analyze(source: TextIO) -> dict:
     recurring = [dict(name=k,n=c,percent=100*c/n,terms=KEYWORDS[k])
                  for k,c in themes.most_common(5) if c>1]
     return dict(**summarize([v for scores in groups.values() for v in scores]),
-                groups=stats, gap=gap, bins=bins, themes=recurring, read=n+dropped.total(),
-                dropped=dict(dropped), columns=REQUIRED+reasons, seed=SEED, draws=DRAWS)
+                groups=stats, gap=gap, bins=bins, themes=recurring, seed=SEED, draws=DRAWS)
+
+
+def report(source: ResultsSource) -> dict:
+    batch = source.load()
+    return dict(**statistics(batch.rows), read=len(batch.rows)+batch.dropped.total(),
+                dropped=dict(batch.dropped), columns=batch.columns)
+
+
+def analyze(source: TextIO) -> dict:
+    return report(CsvResultsSource(source))
 
 if __name__ == "__main__":
     path = Path(sys.argv[1])

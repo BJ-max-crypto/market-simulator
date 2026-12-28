@@ -131,6 +131,8 @@
       "terms": "opaque unclear transparency hidden"
     }
   ],
+  "seed": 1,
+  "draws": 2000,
   "read": 550,
   "dropped": {},
   "columns": [
@@ -139,7 +141,5 @@
     "purchase_likelihood",
     "objections",
     "pain_points"
-  ],
-  "seed": 1,
-  "draws": 2000
+  ]
 }
