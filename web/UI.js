@@ -14,8 +14,10 @@ export function TextInput(props){
   return <input {...props}/>;
 }
 export function ProgressBar({step,total}){
-  return <><progress aria-label="Intake progress" max={total} value={step}/>
-    <small>Step {step+1} of {total}</small></>;
+  return <div className="stepMeter">
+    <small>{step+1} of {total}</small>
+    <progress aria-label="Intake progress" max={total} value={step+1}/>
+  </div>;
 }
 export function EmptyState({children}){return <p role="status">{children}</p>}
 export function ErrorState({id,retry}){

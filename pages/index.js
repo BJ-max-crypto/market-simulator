@@ -69,8 +69,8 @@ export default function Demo({initial='Home'}){
   const link=name=><Button onClick={()=>go(name)}>{name}</Button>;
   return <div className="shell">
     <Head><title>{page} · SIMULATE</title></Head>
-    <header><Button className="brand" onClick={()=>go('Home')}>SIMULATE</Button>
-      <nav>{link('History')}{link('Account')}</nav></header>
+    {page!=='Draft' && <header><Button className="brand" onClick={()=>go('Home')}>SIMULATE</Button>
+      <nav>{link('History')}{link('Account')}</nav></header>}
     {page==='Home' && <Welcome start={start} sample={sample} draft={draft}/>}
     {page==='Draft' && <Intake answers={answers} update={update} leave={()=>go('Home')} saved={saved}
       run={()=>window.location.assign('/workspace/account?review=1')}/>}
@@ -86,6 +86,6 @@ export default function Demo({initial='Home'}){
     {page==='Methods' && <main className="flow"><h1>Methods</h1>
       <p>The sample averages purchase likelihood across synthetic profiles. Its ranges reflect resampling within the file. Real-world demand remains unknown.</p>
       <p>Backtest results: not yet published.</p><Button onClick={sample}>View sample and methods</Button></main>}
-    <footer><small>Private beta · Invited adults only</small><nav>{link('Methods')}<a href="/workspace/beta">Privacy and terms</a></nav></footer>
+    {page!=='Draft' && <footer><small>Private beta · Invited adults only</small><nav>{link('Methods')}<a href="/workspace/beta">Privacy and terms</a></nav></footer>}
   </div>;
 }

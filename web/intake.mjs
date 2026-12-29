@@ -1,5 +1,5 @@
 export const questions=[
-  ['Problem','What problem are you solving?','Freelancers spend Friday chasing unpaid invoices.'],
+  ['Problem','What problem are you solving?','Freelancers lose hours chasing overdue invoices.'],
   ['Solution','How would you solve it?','Send a reminder when an invoice becomes overdue.'],
   ['Target customer','Who has this problem?','Independent designers with several active clients'],
   ['Monthly price','What would you charge per month?','USD 12 per freelancer'],
