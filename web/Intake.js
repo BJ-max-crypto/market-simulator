@@ -1,5 +1,5 @@
 import {useState,useEffect,useRef} from 'react';
-import {questions,total,hint} from './intake.mjs';
+import {questions,total,hint,ideaText} from './intake.mjs';
 import {Button,ProgressBar} from './UI';
 
 export default function Intake({answers,update,leave,run,saved}){
@@ -33,8 +33,9 @@ export default function Intake({answers,update,leave,run,saved}){
           {hint(i,answers[i]) && <small>{hint(i,answers[i])}</small>}</div>
         <Button aria-label={'Edit '+label} onClick={()=>{move(i);edit(true)}}>Edit</Button>
       </div>)}
-      <p>Private simulations are paused. Run opens the sample access screen. Your idea stays in this tab.</p>
-      <Button className="primary" onClick={run}>Run simulation · Demo</Button>
+      <p>Invited adults only. Sign in with Sapian to review your submission before sending it to Anthropic.</p>
+      <p>{ideaText(answers).length} / 1000 characters including labels. {!saved ? "Enable tab storage to continue." : ideaText(answers).length>1000 ? "Shorten your answers to continue." : ""}</p>
+      <Button className="primary" disabled={!saved || ideaText(answers).length>1000} onClick={run}>Continue to private run</Button>
     </> : <>
       <h1><label htmlFor="answer">{questions[step][1]}</label></h1>
       {optional && <small>Optional</small>}

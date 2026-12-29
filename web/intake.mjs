@@ -20,3 +20,8 @@ export function restore(raw){
   return Array.isArray(draft) && draft.length===questions.length &&
     draft.every(v=>typeof v==='string' && v.length<=1000) ? draft : questions.map(()=>'');
 }
+
+export function ideaText(answers){
+  if(!answers.slice(0,-1).every(value=>value.trim()))return '';
+  return answers.map((value,i)=>value.trim()?questions[i][0]+': '+value.trim():'').filter(Boolean).join('\n');
+}

@@ -14,3 +14,9 @@ test('draft shape remains compatible with review',()=>{
   empty[1]='A solution';
   assert.deepEqual(restore(JSON.stringify(empty)),empty);
 });
+
+import {ideaText} from './intake.mjs';
+test('only a complete review can populate a private submission',()=>{
+  assert.equal(ideaText(restore(null)),'');
+  assert.equal(ideaText(['a','b','c','d','e','']), 'Problem: a\nSolution: b\nTarget customer: c\nMonthly price: d\nCurrent alternative: e');
+});

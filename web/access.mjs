@@ -28,7 +28,7 @@ export async function workspace(req, res, verify, db) {
       return res.status(202).json({ id });
     }
     const runs = await db('runs?' + filter +
-      '&select=id,status,created_at,ideas(idea_text),reports(report)&order=created_at.desc');
+      '&select=id,status,consent_version,created_at,ideas(idea_text),reports(report)&order=created_at.desc');
     return res.json({ limit: founder.run_limit, runs });
   } catch (error) {
     return res.status(error instanceof RangeError ? 429 : 503).end();

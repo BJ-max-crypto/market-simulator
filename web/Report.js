@@ -20,14 +20,14 @@ export default function Report({ report, idea, choice, reset }) {
       <h1>{note?.title || choice}</h1>
       <span className="badge">EXPERIMENTAL</span>
     </nav>
-    <p className="description">{idea}</p>
+    <p>Simulated results. Not a prediction. One AI provider, two Claude models.</p><p className="description">{idea}</p>
     <div className="metrics">
       <div>
         <div className="feature">
           <h2>Purchase intent <strong>{overall.intent_pct.join('–')}%</strong></h2>
           <Interval label="Synthetic customers" count={overall.responses} values={overall.intent_pct}/>
-          <div className="axis">{[0,20,40,60,80,100].map(n => <span key={n}>{n}%</span>)}</div>
-          <p>95% bootstrap intervals · {overall.responses} responses · {limits.model === 'mock' ? 'Random mock reactions' : 'Precomputed Claude reactions'}</p>
+          <div className="ticks">{[0,20,40,60,80,100].map(n => <span key={n}>{n}%</span>)}</div>
+          <p>95% bootstrap intervals · {overall.responses} responses · {limits.model === 'mock' ? 'Random mock reactions' : 'Claude reactions'}</p>
         </div>
         <div className="panel">
           <h2>Intent by segment</h2>
@@ -51,7 +51,7 @@ export default function Report({ report, idea, choice, reset }) {
         <p>{note.test}</p>
       </div>}
       <div className="panel board">
-        <h2>Simulated board</h2>
+        <h2>AI-generated board</h2>
         {Object.entries(board_fixture).map(([role, text]) =>
           <p key={role}><b>{role}</b> {text}</p>)}
       </div>

@@ -19,8 +19,9 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 # SIMULATE
 
 Read before each task. Stop and ask if instructions conflict. Follow the founder's
-approved demo scope. The current demo allows an email at Run, a local draft and
-a CSV baseline only. Keep private runs and public links disabled until authorized.
+approved demo scope. Keep the CSV sample and local draft open. Private runs require
+hosted Clerk sign-in, a verified adult invitation, consent and the Claude queue.
+Never use an email as proof of identity. Public sharing stays disabled.
 
 Pre-launch founders stress test an idea with synthetic customers and an adversarial
 board. The report covers purchase-intent ranges, ranked objections with percentages,
