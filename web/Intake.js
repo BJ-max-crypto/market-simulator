@@ -23,8 +23,9 @@ export default function Intake({answers,update,leave,run,saved}){
     if(skip)update(step,'');
     go(editing?questions.length:step+1);
   }
-  return <main className="flow">
+  return <main className="flow intake">
     <ProgressBar step={step} total={total}/>
+    <div className="question" key={step}>
     {review ? <>
       <h1>Review your idea</h1>
       {questions.map(([label],i)=><div className="answer" key={label}>
@@ -47,6 +48,7 @@ export default function Intake({answers,update,leave,run,saved}){
       <div className="controls"><Button className="primary" onClick={()=>advance()}>{editing?'Save answer':'Continue →'}</Button>
         {optional && <Button onClick={()=>advance(true)}>Skip</Button>}</div>
     </>}
+    </div>
     <div className="controls"><Button onClick={()=>step?go(step-1):leave()}>← Back</Button>
       <small>{saved?'Autosaved in this tab':'Draft in memory only'}</small></div>
   </main>;

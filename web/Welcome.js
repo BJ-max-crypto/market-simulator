@@ -2,6 +2,7 @@ import {Button,Badge} from './UI';
 
 export default function Welcome({start,sample,draft}){
   return <main className="welcome">
+    <div className="lens" aria-hidden="true"><span/><span/><span/></div>
     <Badge/>
     <h1>Where could your<br/>idea fall short?</h1>
     <p>Draft a stress test for your idea and explore how synthetic customers respond in a sample report.</p>

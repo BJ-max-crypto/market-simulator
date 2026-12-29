@@ -1,12 +1,12 @@
-.baselineLink,.baseline button {color:#1f4fd8;padding:8px 0;font:600 14px system-ui}
-.baseline {--muted:#5b6470;--line:#d9dde2;background:#fbfbfc;color:#111418;font:15px/1.5 Geist,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.baselineLink,.baseline button {color:#000;padding:8px 0;font:600 14px system-ui}
+.baseline {--muted:#606060;--line:#e2e2e2;background:#fff;color:#090909;font:15px/1.5 Geist,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .baseline main {width:min(1280px,100% - 64px);margin:auto;padding:24px 0 64px}
 .baseline p {margin:8px 0 16px;font-size:14px}
 .baseline h1,.baseline h2 {margin:0;letter-spacing:-.04em}
 .baseline h2 {font-size:22px}
 .titleline,.keys,.theme,.metric {display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 .titleline {margin-top:24px}
-.titleline span {color:#1f4fd8;border:1px solid #1f4fd8;border-radius:4px;font:600 11px system-ui;letter-spacing:.08em;padding:4px 8px}
+.titleline span {color:#000;border:1px solid #000;border-radius:4px;font:600 11px system-ui;letter-spacing:.08em;padding:4px 8px}
 .baseline main>section,.pair {padding:32px 0;border-top:1px solid var(--line)}
 .pair {display:grid;grid-template-columns:repeat(12,1fr);gap:24px;align-items:center}
 .pair>* {grid-column:span 7;min-width:0}
@@ -14,30 +14,30 @@
 .wheel {text-align:center;font-size:13px}
 .disc {position:relative;margin:16px auto;width:min(320px,75%)}
 .disc svg {display:block;width:100%;overflow:visible;fill:var(--muted);font-size:15px}
-.disc g[tabindex] {cursor:pointer;font-weight:600;fill:#111418}
+.disc g[tabindex] {cursor:pointer;font-weight:600;fill:#090909}
 .disc [role=tooltip] {position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:80%;pointer-events:none}
 .keys {justify-content:center;gap:12px}
 .baseline em {display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
 .baseline .wheel p {font-size:13px;margin:8px 0 0}
 .sr {position:absolute;top:0;left:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .metric,.split,.baseline h3 {color:var(--muted);font-size:14px}
-.metric strong {font-size:32px;letter-spacing:-.04em;color:#111418}
+.metric strong {font-size:32px;letter-spacing:-.04em;color:#090909}
 .split {display:grid;grid-template-columns:repeat(3,1fr);margin:24px 0;padding:16px 0;border-block:1px solid var(--line)}
-.split strong {display:block;font-size:28px;color:#111418}
-.baseline .overview p {color:#111418;font-size:16px}
+.split strong {display:block;font-size:28px;color:#090909}
+.baseline .overview p {color:#090909;font-size:16px}
 .baseline h3 {margin:24px 0 8px;font-weight:500}
 .baseline table {margin-top:16px}
 .baseline td,.baseline th {padding:12px 8px;display:table-cell}
-.baseline tbody th {color:#111418;font-weight:600}
+.baseline tbody th {color:#090909;font-weight:600}
 .baseline td:nth-child(4),.baseline td:nth-child(5) {width:26%}
 .axis {background:var(--line);height:1px;position:relative}
-.axis span,.axis b {position:absolute;top:50%;transform:translateY(-50%);height:12px;border-inline:1px solid #111418}
-.axis span:before {content:'';display:block;height:2px;margin-top:5px;background:#111418}
-.axis b {height:6px;width:6px;border:0;border-radius:50%;background:#1f4fd8;margin-left:-3px}
+.axis span,.axis b {position:absolute;top:50%;transform:translateY(-50%);height:12px;border-inline:1px solid #090909}
+.axis span:before {content:'';display:block;height:2px;margin-top:5px;background:#090909}
+.axis b {height:6px;width:6px;border:0;border-radius:50%;background:#000;margin-left:-3px}
 .stack {display:flex;height:8px;margin-bottom:4px}
 .hist {display:flex;align-items:end;gap:4px;text-align:center;font-size:13px}
 .hist div {flex:1}
-.hist span {display:block;background:#1f4fd8;margin:4px 0}
+.hist span {display:block;background:#000;margin:4px 0}
 .hist small {display:block;border-top:1px solid var(--line);padding-top:4px}
 .theme {justify-content:space-between;border-bottom:1px solid var(--line);padding:8px 0}
 .baseline main>section:last-child {max-width:100%}
@@ -63,11 +63,11 @@
  .hist {gap:0}
  .hist span {margin-inline:1px}
 }
-:focus-visible {outline:2px solid #1f4fd8;outline-offset:4px}
+:focus-visible {outline:2px solid #000;outline-offset:4px}
 .scrollTable {overflow-x:auto}
 .baseline .board,.fix {border-top:1px solid var(--line);padding:8px 0}
 .baseline summary {font:500 16px/1.5 system-ui;padding:8px 0}
-.baseline summary::marker {color:#1f4fd8}
+.baseline summary::marker {color:#000}
 .baseline main {padding-top:8px}
 .baseline .titleline {margin-top:8px}
 .baseline .pair {padding:16px 0}
@@ -81,3 +81,7 @@
  .baseline h3,.split {margin-top:12px}
  .split {margin-bottom:12px;padding:8px 0}
 }
+.baseline .titleline .badge{border-color:#0002;border-radius:32px;letter-spacing:.08em}
+.baseline main>button:first-child{margin:8px 0}
+.baseline .disc [role=tooltip]{width:68%;background:var(--glass);box-shadow:var(--rim);border:1px solid #0001;border-radius:24px;padding:12px 4px;backdrop-filter:blur(12px)}
+.baseline h1,.baseline h2{font-weight:550}

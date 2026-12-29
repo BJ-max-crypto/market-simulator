@@ -3,7 +3,7 @@ import {useState} from 'react';
 import {arcs} from './arcs.mjs';
 
 export const labels=['Optimistic','Neutral','Skeptical'];
-export const colors=['#1F4FD8','#C9CED6','#B8321E'];
+export const colors=['#000000','#cecece','#747474'];
 export const range=g=>g.bounds.map(Math.round).join(' to ');
 const detail=g=>labels.map((label,i)=>label+' '+Math.round(g.percent[i])+'% (n='+g.counts[i]+')').join(', ');
 
@@ -39,7 +39,7 @@ export default function DonutChart({data:d}) {
         {arcs(d.groups).map(g=><Segment key={g.name} g={g} active={active} events={events(g.name)}/>)}
         {!selected && <g textAnchor="middle" pointerEvents="none">
           <text x="160" y="115">Simulation score</text>
-          <text x="160" y="176"><tspan fontSize="56" fontWeight="600" fill="#111418">{Math.round(d.score)}</tspan> / 100</text>
+          <text x="160" y="176"><tspan fontSize="56" fontWeight="600" fill="#090909">{Math.round(d.score)}</tspan> / 100</text>
           <text x="160" y="208">95% range {range(d)}</text><text x="160" y="230">n={d.n}</text>
         </g>}
       </svg>
