@@ -1,16 +1,19 @@
 import { clerkConfig } from '../web/clerk-config.mjs';
 import Head from 'next/head';
 import {PrivateGate} from '../web/Identity';
-import {UserButton, useAuth} from '@clerk/nextjs';
+import {UserButton, useAuth, useUser} from '@clerk/nextjs';
 import { useEffect, useState } from 'react';
 import Report from '../web/Report';
 
 import {restore,ideaText} from '../web/intake.mjs';
 
 export default function Home({review}) {
-  const {isSignedIn}=useAuth();
+  const {isSignedIn,user}=useUser();
   return <div className="shell">
-    <header><a href="/workspace">← Workspace</a>{isSignedIn && <UserButton/>}</header>
+    <header><a href="/workspace">← Workspace</a>{isSignedIn && <div className="sapianUser">
+      <span>{user.primaryEmailAddress?.emailAddress || user.fullName || 'Sapian account'}</span>
+      <UserButton/>
+    </div>}</header>
     <Head><title>Private runs · SIMULATE</title></Head>
     <main className="flow">
       <PrivateGate review={review}>
@@ -48,7 +51,7 @@ function Dashboard({review}) {
         if (stopped) return;
         if (response.status === 403 || response.status === 401) {
           setData(null);
-          setError(response.status === 403 ? 'Access requires an invitation and verified adult eligibility.' :
+          setError(response.status === 403 ? 'Signed in with Sapian. This account needs a SIMULATE invitation and verified adult eligibility.' :
             'Sign-in could not be verified. Check the configured workspace origin.');
           return;
         }
@@ -79,6 +82,9 @@ function Dashboard({review}) {
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await getToken() },
         body: JSON.stringify({ idea, id, consent: 'beta-1' }), signal: AbortSignal.timeout(15000),
       });
+      if (response.status === 503 && (await response.json().catch(()=>null))?.error === 'identity_unavailable') {
+        return setError('Sapian could not confirm this session. No request was queued. Try again shortly.');
+      }
       if (response.status === 429) return setError('Your run limit or the daily beta limit has been reached.');
       if(response.status===403 || response.status===401)setData(null);
       if(response.status===403)return setError('An invitation and adult verification are required.');

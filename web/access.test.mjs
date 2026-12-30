@@ -35,3 +35,12 @@ test('reads and submissions use the verified owner', async () => {
   assert.equal(write.code, 202);
   assert.equal(write.calls[1].args.founder, 'user_A');
 });
+
+test('an unavailable identity service never reaches the database',async()=>{
+  const res={setHeader(){},status(code){this.code=code;return this},json(data){this.data=data}};
+  await workspace({method:'POST',headers:{authorization:'Bearer fixture'}},res,
+    async()=>{throw Object.assign(new Error(),{name:'ClerkUnavailable'})},
+    ()=>assert.fail('database called'));
+  assert.equal(res.code,503);
+  assert.equal(res.data.error,'identity_unavailable');
+});

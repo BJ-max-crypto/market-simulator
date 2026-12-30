@@ -27,7 +27,7 @@ export function trustedOrigins(env) {
   return [...origins];
 }
 
-export async function sessionOwner(token, env, verify) {
+export async function sessionOwner(token, env, verify, getSession) {
   const {publishableKey} = clerkConfig(env);
   const authorizedParties = trustedOrigins(env);
   if (!publishableKey || !env.CLERK_SECRET_KEY || !authorizedParties.length) return null;
@@ -35,5 +35,17 @@ export async function sessionOwner(token, env, verify) {
   const host = Buffer.from(publishableKey.slice(8),'base64').toString().slice(0,-1);
   if (claims.iss !== 'https://' + host || !authorizedParties.includes(claims.azp)) return null;
   if (!claims.sid || (claims.sts !== undefined && claims.sts !== 'active')) return null;
-  return /^user_[a-zA-Z0-9]+$/.test(claims.sub) ? claims.sub : null;
+  if (!/^user_[a-zA-Z0-9]+$/.test(claims.sub)) return null;
+  // Recheck revocation before reserving a slot. History polling uses the short-lived token.
+  if (getSession) {
+    let session;
+    try {
+      session = await getSession(claims.sid);
+    } catch (error) {
+      if (error.status === 404) return null;
+      throw Object.assign(new Error('Session lookup unavailable'), {name:'ClerkUnavailable'});
+    }
+    if (session?.status !== 'active' || session.id !== claims.sid || session.userId !== claims.sub) return null;
+  }
+  return claims.sub;
 }

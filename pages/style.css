@@ -139,3 +139,6 @@ button:disabled{opacity:.55;cursor:not-allowed}
   .shell header nav button,.loginLink{font-size:12px}
   .loginLink{padding:8px 12px}
 }
+.sapianUser{display:flex;align-items:center;gap:12px;min-width:0}
+.sapianUser span{font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shell header>a{flex-shrink:0}

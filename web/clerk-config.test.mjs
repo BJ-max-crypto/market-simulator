@@ -41,3 +41,17 @@ test('only active Sapian sessions issued for the workspace identify an owner',as
   assert.equal(await sessionOwner('token',{},()=>claims),null);
   await assert.rejects(sessionOwner('bad',env,async()=>{throw Error('rejected')}));
 });
+
+test('submitting a run requires a matching active Clerk session',async()=>{
+  const env={NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:key,CLERK_SECRET_KEY:'fixture'};
+  const claims={iss:'https://fixture.example.com',sid:'sess_A',sub:'user_A',azp:'http://localhost:3000'};
+  const submit=patch=>sessionOwner('token',env,async()=>claims,async id=>{
+    assert.equal(id,claims.sid);
+    return {id,userId:claims.sub,status:'active',...patch};
+  });
+  assert.equal(await submit({}),'user_A');
+  for(const change of [{status:'revoked'},{status:'expired'},{userId:'user_B'},{id:'sess_B'}]){
+    assert.equal(await submit(change),null);
+  }
+  await assert.rejects(sessionOwner('token',env,async()=>claims,async()=>{throw Error('offline')}),{name:'ClerkUnavailable'});
+});
