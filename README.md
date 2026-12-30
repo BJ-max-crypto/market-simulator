@@ -55,3 +55,28 @@ with real Clerk sessions after configuring Clerk as a trusted provider.
   runs occupy slots for the beta lifetime. Mark failures failed to free
   their slots. Record actual tokens and cost even on failure.
 - The mock CLI remains offline. No database requests are made by the CLI.
+
+## Sapian sign-in from the Vercel workspace
+
+Keep the application at the existing market-simulator production URL under
+`/workspace`. Use the stable production hostname throughout the flow. Switching
+hosts or tabs can leave the draft behind in browser session storage.
+
+- In Vercel Production, use the same Sapian production Clerk instance for
+  `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and the server-only `CLERK_SECRET_KEY`.
+  Set `SIMULATE_ORIGIN` to the exact HTTPS app origin without a path or trailing
+  slash, or use the default `VERCEL_PROJECT_PRODUCTION_URL` in production.
+- For the Sapian instance using `clerk.sapian.io`, confirm the hosted Account
+  Portal is enabled at `https://accounts.sapian.io` for sign-in and sign-up.
+  Leave the primary application and other products in place.
+- For a Vercel hostname, configure that exact hostname as a satellite in Clerk
+  with the SDK proxy URL at the app origin plus `/workspace/api/clerk`. Check
+  satellite support for the account and hostname before enabling live use.
+  Never allow wildcard Vercel origins. Allow returns to `/workspace/account`
+  and `/workspace/account?review=1` on that origin.
+- Redeploy after changing settings. Test a signed-out review, portal return,
+  sign-out and an existing Sapian session. Only an invited adult founder can
+  use private runs. Signing in alone grants no database access.
+
+Run `npm run check:services` in the environment being checked. This verifies
+service connectivity only. Test the cross-domain browser flow separately.

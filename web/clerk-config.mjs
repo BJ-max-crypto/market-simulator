@@ -8,12 +8,25 @@ export function clerkConfig(env) {
   }
   const host = Buffer.from(key.split('_').slice(2).join('_'), 'base64').toString();
   if (!/^[a-z0-9.-]+\.[a-z]+\$$/i.test(host)) return { issue: 'invalid' };
+  if (key.startsWith('pk_live_') && host === 'clerk.sapian.io$') {
+    const config = {
+      publishableKey:key,
+      signInUrl:'https://accounts.sapian.io/sign-in',
+      signUpUrl:'https://accounts.sapian.io/sign-up',
+    };
+    const [origin] = trustedOrigins(env);
+    if (origin && new URL(origin).hostname.endsWith('.vercel.app')) {
+      return {...config, isSatellite:true, proxyUrl:'/workspace/api/clerk', satelliteAutoSync:false};
+    }
+    return config;
+  }
   return { publishableKey: key };
 }
 
 // Never trust the incoming Host header or a sibling Sapian product.
 export function trustedOrigins(env) {
-  const candidates = [env.SIMULATE_ORIGIN, env.VERCEL_URL && 'https://' + env.VERCEL_URL].filter(Boolean);
+  const production = env.VERCEL_ENV === 'production' && env.VERCEL_PROJECT_PRODUCTION_URL;
+  const candidates = [env.SIMULATE_ORIGIN || (production && 'https://' + production), env.VERCEL_URL && 'https://' + env.VERCEL_URL].filter(Boolean);
   if (!candidates.length && !env.VERCEL) return ['http://localhost:3000'];
   const origins = new Set();
   for (const candidate of candidates) {

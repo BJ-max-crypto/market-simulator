@@ -55,3 +55,18 @@ test('submitting a run requires a matching active Clerk session',async()=>{
   }
   await assert.rejects(sessionOwner('token',env,async()=>claims,async()=>{throw Error('offline')}),{name:'ClerkUnavailable'});
 });
+
+test('Sapian production uses the hosted portal and stable Vercel domain',()=>{
+  const publishableKey='pk_live_'+Buffer.from('clerk.sapian.io$').toString('base64');
+  const env={NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:publishableKey,VERCEL_ENV:'production',
+    VERCEL_PROJECT_PRODUCTION_URL:'sample-workspace.vercel.app',VERCEL_URL:'build.vercel.app'};
+  const config=clerkConfig(env);
+  assert.equal(config.signInUrl,'https://accounts.sapian.io/sign-in');
+  assert.equal(config.signUpUrl,'https://accounts.sapian.io/sign-up');
+  assert.equal(config.isSatellite,true);
+  assert.equal(config.proxyUrl,'/workspace/api/clerk');
+  assert.deepEqual(trustedOrigins(env),['https://sample-workspace.vercel.app','https://build.vercel.app']);
+  assert.ok(!trustedOrigins({...env,VERCEL_ENV:'preview'}).includes('https://sample-workspace.vercel.app'));
+  assert.equal(clerkConfig({...env,SIMULATE_ORIGIN:'https://simulate.sapian.io'}).isSatellite,undefined);
+  assert.equal(clerkConfig({...env,NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:key}).proxyUrl,undefined);
+});
