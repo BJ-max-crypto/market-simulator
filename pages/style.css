@@ -149,3 +149,15 @@ button:disabled{opacity:.55;cursor:not-allowed}
   .closeDraft{right:8px}
   .intake .question{margin-top:clamp(48px,16svh,128px)}
 }
+
+.loginLink{font-size:14px;font-weight:600;color:#fff;background:#000;border-radius:24px;padding:8px 16px;text-decoration:none}
+.flow .authPanel{border:0;padding:0;max-width:440px;margin:0 auto}
+.authPanel .cl-rootBox{margin:auto;max-width:100%}
+.authPanel .cl-cardBox{max-width:100%}
+@media(max-width:520px){
+  .shell header{padding-inline:12px;gap:8px}
+  .shell header nav{gap:12px}
+  .shell header .brand{font-size:12px}
+  .shell header nav button,.loginLink{font-size:12px}
+  .loginLink{padding:8px 12px}
+}

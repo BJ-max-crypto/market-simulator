@@ -17,3 +17,27 @@ test('distinguishes missing configuration and invalid values without echoing the
     assert.deepEqual(clerkConfig({ CLERK_PUBLISHABLE_KEY: value }), { issue: 'invalid' });
   }
 });
+
+import {sessionOwner, trustedOrigins} from './clerk-config.mjs';
+
+test('origin trust is limited to SIMULATE and this deployment',()=>{
+  assert.deepEqual(trustedOrigins({}),['http://localhost:3000']);
+  assert.deepEqual(trustedOrigins({VERCEL_URL:'preview.vercel.app',SIMULATE_ORIGIN:'https://simulate.sapian.io/'}),['https://simulate.sapian.io','https://preview.vercel.app']);
+  assert.deepEqual(trustedOrigins({SIMULATE_ORIGIN:'http://untrusted.example'}),[]);
+});
+
+test('only active Sapian sessions issued for the workspace identify an owner',async()=>{
+  const env={NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:key,CLERK_SECRET_KEY:'fixture'};
+  const claims={iss:'https://fixture.example.com',sid:'sess_1',sub:'user_A',sts:'active',azp:'http://localhost:3000'};
+  const check=changes=>sessionOwner('token',env,async(token,opts)=>{
+    assert.equal(token,'token');
+    assert.deepEqual(opts.authorizedParties,[claims.azp]);
+    return {...claims,...changes};
+  });
+  assert.equal(await check({}),'user_A');
+  for(const change of [{sts:'pending'},{sid:null},{iss:'https://other.example'},{azp:'https://pane.sapian.io'},{sub:'other'}]){
+    assert.equal(await check(change),null);
+  }
+  assert.equal(await sessionOwner('token',{},()=>claims),null);
+  await assert.rejects(sessionOwner('bad',env,async()=>{throw Error('rejected')}));
+});

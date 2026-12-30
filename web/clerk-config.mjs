@@ -10,3 +10,30 @@ export function clerkConfig(env) {
   if (!/^[a-z0-9.-]+\.[a-z]+\$$/i.test(host)) return { issue: 'invalid' };
   return { publishableKey: key };
 }
+
+// Never trust the incoming Host header or a sibling Sapian product.
+export function trustedOrigins(env) {
+  const candidates = [env.SIMULATE_ORIGIN, env.VERCEL_URL && 'https://' + env.VERCEL_URL].filter(Boolean);
+  if (!candidates.length && !env.VERCEL) return ['http://localhost:3000'];
+  const origins = new Set();
+  for (const candidate of candidates) {
+    try {
+      const url = new URL(candidate);
+      if (url.protocol === 'https:' || (url.protocol === 'http:' && url.hostname === 'localhost')) {
+        origins.add(url.origin);
+      }
+    } catch { /* Invalid configuration grants no access. */ }
+  }
+  return [...origins];
+}
+
+export async function sessionOwner(token, env, verify) {
+  const {publishableKey} = clerkConfig(env);
+  const authorizedParties = trustedOrigins(env);
+  if (!publishableKey || !env.CLERK_SECRET_KEY || !authorizedParties.length) return null;
+  const claims = await verify(token, {secretKey:env.CLERK_SECRET_KEY, authorizedParties});
+  const host = Buffer.from(publishableKey.slice(8),'base64').toString().slice(0,-1);
+  if (claims.iss !== 'https://' + host || !authorizedParties.includes(claims.azp)) return null;
+  if (!claims.sid || (claims.sts !== undefined && claims.sts !== 'active')) return null;
+  return /^user_[a-zA-Z0-9]+$/.test(claims.sub) ? claims.sub : null;
+}

@@ -1,3 +1,5 @@
+import {clerkConfig} from '../web/clerk-config.mjs';
+import {Identity} from '../web/Identity';
 import Head from 'next/head';
 import {useEffect,useRef,useState} from 'react';
 import Welcome from '../web/Welcome';
@@ -12,14 +14,14 @@ function Account({clear,hasData}){
   return <main className="flow"><h1>Account and data</h1>
     <p>Deleting local data clears this tab’s draft and sample history. For stored submissions, contact your beta organizer.</p><p><a href="/workspace/account">Open private workspace →</a></p>
     {!hasData?<EmptyState>No local data to delete.</EmptyState>:confirm?
-      <><p>Delete all demo data from this tab? This cannot be undone.</p>
+      <><p>Delete this tab’s draft and sample history? This cannot be undone.</p>
         <div className="controls"><Button onClick={()=>{clear();set(false)}}>Confirm deletion</Button>
           <Button onClick={()=>set(false)}>Cancel</Button></div></>:
       <Button onClick={()=>set(true)}>Delete local data</Button>}
   </main>;
 }
 
-export default function Demo({initial='Home'}){
+export default function Demo({initial='Home',clerkEnabled}){
   const [page,setPage]=useState(initial);
   const [answers,setAnswers]=useState(()=>restore(null));
   const [saved,setSaved]=useState(false);
@@ -70,7 +72,7 @@ export default function Demo({initial='Home'}){
   return <div className="shell">
     <Head><title>{page} · SIMULATE</title></Head>
     {page!=='Draft' && <header><Button className="brand" onClick={()=>go('Home')}>SIMULATE</Button>
-      <nav>{link('History')}{link('Account')}</nav></header>}
+      <nav>{link('History')}{link('Account')}{clerkEnabled && <Identity/>}</nav></header>}
     {page==='Home' && <Welcome start={start} sample={sample} draft={draft}/>}
     {page==='Draft' && <Intake answers={answers} update={update} leave={()=>go('Home')} saved={saved}
       run={()=>window.location.assign('/workspace/account?review=1')}/>}
@@ -88,4 +90,8 @@ export default function Demo({initial='Home'}){
       <p>Backtest results: not yet published.</p><Button onClick={sample}>View sample and methods</Button></main>}
     {page!=='Draft' && <footer><small>Private beta · Invited adults only</small><nav>{link('Methods')}<a href="/workspace/beta">Privacy and terms</a></nav></footer>}
   </div>;
+}
+
+export function getStaticProps(){
+  return {props:{clerk:clerkConfig(process.env)}};
 }

@@ -4,15 +4,15 @@ import './baseline.css';
 
 export default function App({ Component, pageProps }) {
   const { clerk, ...props } = pageProps;
-  if (!clerk) return <Component {...props} />;
-  if (clerk.issue) {
-    return <main>
-      <h1>SIMULATE</h1>
-      <p>Clerk’s publishable key is {clerk.issue} for this deployment.</p>
-      <p>Check NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY in the Vercel project’s environment settings.</p>
-    </main>;
+  if (!clerk?.publishableKey) {
+    if (!props.privateWorkspace) return <Component {...props} />;
+    return <div className="shell"><main className="flow">
+      <a href="/workspace">← Workspace</a>
+      <h1>Sign-in unavailable</h1>
+      <p role="alert">Sapian sign-in needs configuration. You can still edit your draft and explore the sample report.</p>
+    </main></div>;
   }
   return <ClerkProvider publishableKey={clerk.publishableKey} afterSignOutUrl="/workspace">
-    <Component {...props} />
+    <Component {...props} clerkEnabled/>
   </ClerkProvider>;
 }

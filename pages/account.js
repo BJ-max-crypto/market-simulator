@@ -1,32 +1,22 @@
 import { clerkConfig } from '../web/clerk-config.mjs';
 import Head from 'next/head';
-import { SignInButton, UserButton, useAuth } from '@clerk/nextjs';
+import {PrivateGate} from '../web/Identity';
+import {UserButton, useAuth} from '@clerk/nextjs';
 import { useEffect, useState } from 'react';
 import Report from '../web/Report';
 
 import {restore,ideaText} from '../web/intake.mjs';
 
 export default function Home({review}) {
-  const { isLoaded, userId } = useAuth();
-  const [delayed, setDelayed] = useState(false);
-  useEffect(() => {
-    if (isLoaded) return;
-    const timer = setTimeout(() => setDelayed(true), 8000);
-    return () => clearTimeout(timer);
-  }, [isLoaded]);
-  return <div className="shell"><header><a href="/workspace">← Workspace</a>{userId && <UserButton/>}</header>
+  const {isSignedIn}=useAuth();
+  return <div className="shell">
+    <header><a href="/workspace">← Workspace</a>{isSignedIn && <UserButton/>}</header>
     <Head><title>Private runs · SIMULATE</title></Head>
-    <main className="flow">{!isLoaded ? delayed ?
-      <div role="alert">Sapian sign-in is unavailable. Check your connection or contact the beta organizer.
-        <p>Your saved draft remains in this tab.</p>
-        <button onClick={()=>location.reload()}>Retry sign-in</button>
-      </div> : 'Loading Sapian sign-in…' : !userId ? <>
-      <h1>Private workspace</h1>
-      <p>Sign in with your Sapian account. SIMULATE is open to invited adults aged 18 and over.</p>
-      <SignInButton mode="modal" forceRedirectUrl={review?'/workspace/account?review=1':'/workspace/account'}>
-        <button className="primary">Sign in with Sapian</button>
-      </SignInButton>
-    </> : <Dashboard key={userId} review={review}/>}</main>
+    <main className="flow">
+      <PrivateGate review={review}>
+        {userId=><Dashboard key={userId} review={review}/>}
+      </PrivateGate>
+    </main>
   </div>;
 }
 
@@ -90,6 +80,7 @@ function Dashboard({review}) {
         body: JSON.stringify({ idea, id, consent: 'beta-1' }), signal: AbortSignal.timeout(15000),
       });
       if (response.status === 429) return setError('Your run limit or the daily beta limit has been reached.');
+      if(response.status===403 || response.status===401)setData(null);
       if(response.status===403)return setError('An invitation and adult verification are required.');
       if(response.status===401)return setError('Sign-in expired. Reload the workspace.');
       if (!response.ok) throw new Error();
@@ -150,5 +141,5 @@ function Dashboard({review}) {
 
 export function getServerSideProps({query,res}) {
   res.setHeader('Cache-Control','private, no-store');
-  return { props: { clerk: clerkConfig(process.env), review: query.review==='1' } };
+  return { props: { privateWorkspace:true, clerk: clerkConfig(process.env), review: query.review==='1' } };
 }
