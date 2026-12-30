@@ -25,3 +25,10 @@ export function ideaText(answers){
   if(!answers.slice(0,-1).every(value=>value.trim()))return '';
   return answers.map((value,i)=>value.trim()?questions[i][0]+': '+value.trim():'').filter(Boolean).join('\n');
 }
+
+export function resumeStep(answers, stored){
+  const missing=answers.slice(0,-1).findIndex(value=>!value.trim());
+  const limit=missing<0 ? questions.length : missing;
+  const step=Number(stored);
+  return stored!==null && Number.isInteger(step) && step>=0 && step<=limit ? step : limit;
+}

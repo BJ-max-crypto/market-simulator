@@ -2,12 +2,12 @@ import {clerkConfig} from '../web/clerk-config.mjs';
 import {Identity} from '../web/Identity';
 import Head from 'next/head';
 import {useEffect,useRef,useState} from 'react';
-import Welcome from '../web/Welcome';
 import Intake from '../web/Intake';
-import {restore} from '../web/intake.mjs';
+import {restore,resumeStep} from '../web/intake.mjs';
 import {Button,EmptyState,ErrorState} from '../web/UI';
 
 const key='simulate.draft.v1';
+const stepKey=key+'.step';
 
 function Account({clear,hasData}){
   const [confirm,set]=useState(false);
@@ -21,33 +21,48 @@ function Account({clear,hasData}){
   </main>;
 }
 
-export default function Demo({initial='Home',clerkEnabled}){
-  const [page,setPage]=useState(initial);
+export default function Workspace({clerkEnabled}){
+  const [page,setPage]=useState('Draft');
+  const [position,setPosition]=useState(null);
   const [answers,setAnswers]=useState(()=>restore(null));
   const [saved,setSaved]=useState(false);
 
+  const [replacing,setReplacing]=useState(false);
   const [seen,setSeen]=useState(false);
   const [View,setView]=useState(null);
   const request=useRef('');
-  const origin=useRef('Home');
+  const origin=useRef('History');
   const draft=answers.some(Boolean);
   useEffect(()=>{
-    try {setAnswers(restore(sessionStorage.getItem(key)));setSaved(true)}
-    catch {setSaved(false)}
+    try {
+      const draft=restore(sessionStorage.getItem(key));
+      setAnswers(draft);
+      setPosition(resumeStep(draft,sessionStorage.getItem(stepKey)));
+      setSaved(true);
+    }
+    catch {setSaved(false);setPosition(0)}
   },[]);
+  function remember(step){
+    setPosition(step);
+    try {sessionStorage.setItem(stepKey,String(step))}
+    catch {setSaved(false)}
+  }
   function update(index,value){
     const next=answers.map((a,i)=>i===index?value:a);
     setAnswers(next);
     try {sessionStorage.setItem(key,JSON.stringify(next));setSaved(true)}
     catch {setSaved(false)}
   }
-  function clear(){
-    try {sessionStorage.removeItem(key)}
+  function clear(keepHistory=false){
+    try {sessionStorage.removeItem(key);sessionStorage.removeItem(stepKey)}
     catch {setPage('Storage error');return}
-    setAnswers(restore(null));setSeen(false);
+    setAnswers(restore(null));setPosition(0);
+    if(!keepHistory)setSeen(false);
+    return true;
   }
   function go(name){
     request.current='';
+    setReplacing(false);
     setPage(name);
     window.scrollTo(0,0);
   }
@@ -71,14 +86,20 @@ export default function Demo({initial='Home',clerkEnabled}){
   const link=name=><Button onClick={()=>go(name)}>{name}</Button>;
   return <div className="shell">
     <Head><title>{page} · SIMULATE</title></Head>
-    {page!=='Draft' && <header><Button className="brand" onClick={()=>go('Home')}>SIMULATE</Button>
+    {page!=='Draft' && <header><Button className="brand" onClick={()=>go('History')}>SIMULATE</Button>
       <nav>{link('History')}{link('Account')}{clerkEnabled && <Identity/>}</nav></header>}
-    {page==='Home' && <Welcome start={start} sample={sample} draft={draft}/>}
-    {page==='Draft' && <Intake answers={answers} update={update} leave={()=>go('Home')} saved={saved}
+    {page==='Draft' && position!==null && <Intake position={position} remember={remember} answers={answers} update={update} leave={()=>go('History')} saved={saved}
       run={()=>window.location.assign('/workspace/account?review=1')}/>}
     {page==='History' && <main className="flow"><h1>History</h1><p><a href="/workspace/account">View private runs →</a></p>
       {!draft && !seen && <EmptyState>No drafts or viewed reports in this tab.</EmptyState>}
-      {draft && <div><Button onClick={start}>Resume draft →</Button></div>}
+      <div><Button className="primary" onClick={start}>{draft?'Resume draft':'New stress test'} →</Button></div>
+      {draft && (replacing ? <section>
+        <p>Starting a new stress test removes this tab’s current draft. Saved private runs stay in your account.</p>
+        <div className="controls">
+          <Button onClick={()=>{if(clear(true))start()}}>Replace draft</Button>
+          <Button onClick={()=>setReplacing(false)}>Cancel</Button>
+        </div>
+      </section> : <div><Button onClick={()=>setReplacing(true)}>Start a new stress test</Button></div>)}
       <Button onClick={sample}>{seen?'Reopen':'Explore'} customer baseline · Sample ↗</Button>
     </main>}
     {page==='Account' && <Account clear={clear} hasData={draft||seen}/>}

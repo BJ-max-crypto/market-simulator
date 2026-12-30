@@ -2,8 +2,7 @@ import {useState,useEffect,useRef} from 'react';
 import {questions,total,hint,ideaText} from './intake.mjs';
 import {Button,ProgressBar} from './UI';
 
-export default function Intake({answers,update,leave,run,saved}){
-  const [step,move]=useState(()=>answers.slice(0,-1).every(v=>v.trim())?questions.length:0);
+export default function Intake({position:step,remember:move,answers,update,leave,run,saved}){
   const [editing,edit]=useState(false);
   const [error,show]=useState(false);
   const field=useRef(null);
@@ -31,7 +30,7 @@ export default function Intake({answers,update,leave,run,saved}){
     go(editing?questions.length:step+1);
   }
   return <main className={review?'flow intake review':'flow intake'}>
-    <Button className="closeDraft" aria-label="Close intake" onClick={leave}>×</Button>
+    <Button className="closeDraft" aria-label="Close intake and open history" title="History and account" onClick={leave}>×</Button>
     <ProgressBar step={step} total={total}/>
     <div className="question" key={step}>
     {review ? <>
