@@ -106,7 +106,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
 /* The progress track and answer field share a center line. */
 .shell .intake{
   --top:clamp(36px,9svh,96px);
-  width:min(864px,100% - 48px);
+  width:min(760px,100% - 48px);
   padding:var(--top) 0 48px;
   max-width:none;
 }
@@ -131,11 +131,11 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .intake .question{margin-top:clamp(64px,23svh,224px)}
 .intake.review .question{margin-top:48px}
 .intake h1{
-  font:400 clamp(32px,3.4vw,46px)/1.18 Arial,sans-serif;
-  letter-spacing:-.055em;color:#121417;margin:0 0 clamp(32px,6svh,56px);
+  font:400 clamp(28px,3vw,40px)/1.18 Arial,sans-serif;
+  letter-spacing:-.055em;color:#121417;margin:0 0 clamp(28px,5svh,48px);
 }
 .intake textarea{
-  font-size:clamp(18px,1.65vw,25px);line-height:1.35;
+  font-size:clamp(17px,1.5vw,22px);line-height:1.35;
   padding:8px 2px;margin:0;overflow:hidden;outline:none;
   border-radius:0;border-bottom:2px solid #a5acb6;appearance:none;
 }
