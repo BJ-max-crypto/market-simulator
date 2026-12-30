@@ -1,3 +1,5 @@
+const sapianOrigin = 'https://simulate.sapian.io';
+
 // Only a publishable key may cross the server-to-browser boundary.
 export function clerkConfig(env) {
   const key = (env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim() ||
@@ -10,14 +12,11 @@ export function clerkConfig(env) {
   if (!/^[a-z0-9.-]+\.[a-z]+\$$/i.test(host)) return { issue: 'invalid' };
   if (key.startsWith('pk_live_') && host === 'clerk.sapian.io$') {
     const config = {
+      afterSignOutUrl:sapianOrigin + "/workspace",
       publishableKey:key,
       signInUrl:'https://accounts.sapian.io/sign-in',
       signUpUrl:'https://accounts.sapian.io/sign-up',
     };
-    const [origin] = trustedOrigins(env);
-    if (origin && new URL(origin).hostname.endsWith('.vercel.app')) {
-      return {...config, isSatellite:true, proxyUrl:'/workspace/api/clerk', satelliteAutoSync:false};
-    }
     return config;
   }
   return { publishableKey: key };
@@ -25,8 +24,8 @@ export function clerkConfig(env) {
 
 // Never trust the incoming Host header or a sibling Sapian product.
 export function trustedOrigins(env) {
-  const production = env.VERCEL_ENV === 'production' && env.VERCEL_PROJECT_PRODUCTION_URL;
-  const candidates = [env.SIMULATE_ORIGIN || (production && 'https://' + production), env.VERCEL_URL && 'https://' + env.VERCEL_URL].filter(Boolean);
+  if (env.VERCEL_ENV === 'production' || clerkConfig(env).signInUrl) return [sapianOrigin];
+  const candidates = [env.SIMULATE_ORIGIN, env.VERCEL_URL && 'https://' + env.VERCEL_URL].filter(Boolean);
   if (!candidates.length && !env.VERCEL) return ['http://localhost:3000'];
   const origins = new Set();
   for (const candidate of candidates) {

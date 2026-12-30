@@ -12,7 +12,7 @@ export default function App({ Component, pageProps }) {
       <p role="alert">Sapian sign-in needs configuration. You can still edit your draft and explore the sample report.</p>
     </main></div>;
   }
-  return <ClerkProvider {...clerk} afterSignOutUrl="/workspace">
-    <Component {...props} clerkEnabled/>
+  return <ClerkProvider afterSignOutUrl="/workspace" {...clerk}>
+    <Component {...props} clerkEnabled workspaceUrl={clerk.afterSignOutUrl}/>
   </ClerkProvider>;
 }

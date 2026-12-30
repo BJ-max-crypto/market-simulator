@@ -7,7 +7,7 @@ import Report from '../web/Report';
 
 import {restore,ideaText} from '../web/intake.mjs';
 
-export default function Home({review}) {
+export default function Home({review,workspaceUrl}) {
   const {isSignedIn,user}=useUser();
   return <div className="shell">
     <header><a href="/workspace">← Workspace</a>{isSignedIn && <div className="sapianUser">
@@ -16,7 +16,7 @@ export default function Home({review}) {
     </div>}</header>
     <Head><title>Private runs · SIMULATE</title></Head>
     <main className="flow">
-      <PrivateGate review={review}>
+      <PrivateGate workspaceUrl={workspaceUrl} review={review}>
         {userId=><Dashboard key={userId} review={review}/>}
       </PrivateGate>
     </main>
