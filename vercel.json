@@ -1,0 +1,4 @@
+{
+  "ignoreCommand": "sh scripts/vercel-release.sh ignore",
+  "buildCommand": "sh scripts/vercel-release.sh build && npm run build"
+}
