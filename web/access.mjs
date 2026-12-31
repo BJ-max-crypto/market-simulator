@@ -9,6 +9,7 @@ export async function workspace(req, res, verify, db) {
     owner = await verify(token);
     if (!/^user_[a-zA-Z0-9]+$/.test(owner)) return res.status(401).end();
   } catch (error) {
+    if(error.name==='ClerkConfiguration')return res.status(503).json({error:'identity_configuration'});
     if(error.name==='ClerkUnavailable')return res.status(503).json({error:'identity_unavailable'});
     return res.status(401).end();
   }

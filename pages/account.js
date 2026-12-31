@@ -78,8 +78,10 @@ function Dashboard({review,userId,sessionId,setVerified}) {
           signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
         }));
         if (stopped) return;
-        if (response.status === 503 && (await response.json().catch(()=>null))?.error === 'identity_unavailable') {
-          if (stopped) return;
+        const failure = response.status === 503 ? (await response.json().catch(()=>null))?.error : null;
+        if (stopped) return;
+        if (failure === 'identity_configuration') return showConfigurationError();
+        if (failure === 'identity_unavailable') {
           setOffline(false);
           setVerified(null);
           setData(null);
@@ -120,6 +122,14 @@ function Dashboard({review,userId,sessionId,setVerified}) {
     return () => { stopped = true; controller.abort(); clearTimeout(timer); };
   }, [revision, sessionId, userId, setVerified]);
 
+  function showConfigurationError() {
+    setVerified(null);
+    setData(null);
+    setOffline(false);
+    setDenied(true);
+    setError('Sapian sign-in needs a server configuration fix. Please contact the beta organizer with code AUTH-CONFIG.');
+  }
+
   async function submit(event) {
     event.preventDefault();
     const id = request || crypto.randomUUID();
@@ -132,7 +142,9 @@ function Dashboard({review,userId,sessionId,setVerified}) {
         headers: { 'X-Simulate-Session': sessionId, 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
         body: JSON.stringify({ answers, id, consent: 'beta-1' }), signal: AbortSignal.timeout(15000),
       }));
-      if (response.status === 503 && (await response.json().catch(()=>null))?.error === 'identity_unavailable') {
+      const failure = response.status === 503 ? (await response.json().catch(()=>null))?.error : null;
+      if (failure === 'identity_configuration') return showConfigurationError();
+      if (failure === 'identity_unavailable') {
         setVerified(null);
         setData(null);
         return setError('Sapian could not confirm this session. No request was queued. Try again shortly.');

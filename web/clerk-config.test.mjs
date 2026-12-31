@@ -38,7 +38,7 @@ test('only active Sapian sessions issued for the workspace identify an owner',as
   for(const change of [{sts:'pending'},{sid:null},{iss:'https://other.example'},{azp:'https://pane.sapian.io'},{sub:'other'}]){
     assert.equal(await check(change),null);
   }
-  assert.equal(await sessionOwner('token',{},()=>claims),null);
+  await assert.rejects(sessionOwner('token',{},()=>claims),{name:'ClerkConfiguration'});
   await assert.rejects(sessionOwner('bad',env,async()=>{throw Error('rejected')}));
 });
 
@@ -102,4 +102,35 @@ test('server diagnostics use fixed codes without token or provider details',asyn
   const verify=async()=>{throw Object.assign(new Error('sensitive'),{reason:'sensitive'})};
   await assert.rejects(sessionOwner('private',env,verify,null,null,code=>events.push(code)));
   assert.deepEqual(events,['token_rejected']);
+});
+
+test('server credential failures never prompt a browser token refresh or database access', async()=>{
+  const {workspace}=await import('./access.mjs');
+  const {sessionRequest}=await import('./session-request.mjs');
+  for(const method of ['GET','POST']){
+    const events=[];
+    let reads=0;
+    const env={NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:key,CLERK_SECRET_KEY:'fixture'};
+    const verify=async()=>{throw Object.assign(new Error('private'),{reason:'secret-key-invalid'})};
+    const response=await sessionRequest(()=>{reads++;return 'fixture'},async token=>{
+      const res={setHeader(){},status(code){this.status=code;return this},json(body){this.body=body},end(){}};
+      await workspace({method,headers:{authorization:'Bearer '+token}},res,
+        value=>sessionOwner(value,env,verify,null,null,code=>events.push(code)),()=>assert.fail());
+      return res;
+    });
+    assert.equal(response.status,503);
+    assert.deepEqual(response.body,{error:'identity_configuration'});
+    assert.deepEqual(events,['clerk_credentials']);
+    assert.equal(reads,1);
+  }
+});
+
+test('distinguish unmatched signing keys from expired sessions without granting access',async()=>{
+  const env={NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:key,CLERK_SECRET_KEY:'fixture'};
+  const events=[];
+  for(const reason of ['jwk-kid-mismatch','token-expired']){
+    const verify=async()=>{throw Object.assign(new Error('private'),{reason})};
+    await assert.rejects(sessionOwner('fixture',env,verify,()=>assert.fail(),null,code=>events.push(code)));
+  }
+  assert.deepEqual(events,['signing_key_mismatch','expired']);
 });

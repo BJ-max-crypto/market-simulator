@@ -39,23 +39,40 @@ export function trustedOrigins(env) {
   return [...origins];
 }
 
+// Never log raw SDK errors. They can contain token or request details.
+const rejectionCodes = new Map([
+  ['jwk-kid-mismatch', 'signing_key_mismatch'],
+  ['token-invalid-authorized-parties', 'origin'],
+  ['token-invalid-issuer', 'issuer'],
+  ['token-invalid-signature', 'signature'],
+  ['token-expired', 'expired'],
+  ['token-not-active-yet', 'clock'],
+  ['token-iat-in-the-future', 'clock'],
+  ['token-invalid', 'invalid_token'],
+]);
+
 export async function sessionOwner(token, env, verify, getSession, expectedSession, report = () => {}) {
+  function configurationError(reason) {
+    report(reason);
+    throw Object.assign(new Error('Identity configuration unavailable'), {name:'ClerkConfiguration'});
+  }
   function deny(reason) {
     report(reason);
     return null;
   }
   const {publishableKey} = clerkConfig(env);
   const authorizedParties = trustedOrigins(env);
-  if (!publishableKey || !env.CLERK_SECRET_KEY || !authorizedParties.length) return deny('configuration');
+  if (!publishableKey || !env.CLERK_SECRET_KEY?.trim() || !authorizedParties.length) return configurationError('configuration');
   let claims;
   try {
     claims = await verify(token, {secretKey:env.CLERK_SECRET_KEY.trim(), authorizedParties});
   } catch (error) {
+    if (error.reason === 'secret-key-invalid') return configurationError('clerk_credentials');
     if (['jwk-remote-failed-to-load','jwk-remote-invalid'].includes(error.reason)) {
       report('verification_keys_unavailable');
       throw Object.assign(new Error('Verification keys unavailable'), {name:'ClerkUnavailable'});
     }
-    report(error.reason === 'token-invalid-authorized-parties' ? 'origin' : 'token_rejected');
+    report(rejectionCodes.get(error.reason) ?? 'token_rejected');
     throw error;
   }
   const host = Buffer.from(publishableKey.slice(8),'base64').toString().slice(0,-1);
@@ -70,7 +87,8 @@ export async function sessionOwner(token, env, verify, getSession, expectedSessi
     session = await getSession(claims.sid);
   } catch (error) {
     if (error.status === 404) return deny('session_missing');
-    report(error.status === 401 ? 'clerk_credentials' : 'session_lookup_unavailable');
+    if (error.status === 401) return configurationError('clerk_credentials');
+    report('session_lookup_unavailable');
     throw Object.assign(new Error('Session lookup unavailable'), {name:'ClerkUnavailable'});
   }
   if (session?.status !== 'active' || session.id !== claims.sid || session.userId !== claims.sub) return deny('session_mismatch');
