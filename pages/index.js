@@ -85,7 +85,7 @@ export default function Workspace({clerkEnabled}){
   if(page==='Report' && View)return <View home={back} again={start}/>;
   const link=name=><Button onClick={()=>go(name)}>{name}</Button>;
   return <div className="shell">
-    <Head><title>{page} · SIMULATE</title></Head>
+    <Head><title>{`${page} · SIMULATE`}</title></Head>
     {page!=='Draft' && <header><Button className="brand" onClick={()=>go('History')}>SIMULATE</Button>
       <nav>{link('History')}{link('Account')}{clerkEnabled && <Identity/>}</nav></header>}
     {page==='Draft' && position!==null && <Intake position={position} remember={remember} answers={answers} update={update} leave={()=>go('History')} saved={saved}
