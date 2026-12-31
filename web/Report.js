@@ -1,5 +1,8 @@
 import { notes, Method } from './ReportInfo';
 function Interval({ label, count, values }) {
+  if (!Array.isArray(values) || !(values[0] < values[1])) {
+    return <p>{label} {count != null && `(n=${count})`} · Insufficient evidence</p>;
+  }
   const [low, high] = values;
   return <div className="interval">
     <div className="row">
@@ -14,6 +17,7 @@ function Interval({ label, count, values }) {
 
 export default function Report({ report, idea, choice, reset }) {
   const { limits, overall, segments, objections, board_fixture, failed_responses } = report;
+  const enough = overall.responses >= 15;
   const note = notes[choice];
   return <article className="report">
     <nav>
@@ -24,23 +28,24 @@ export default function Report({ report, idea, choice, reset }) {
     <div className="metrics">
       <div>
         <div className="feature">
-          <h2>Purchase intent <strong>{overall.intent_pct.join('–')}%</strong></h2>
-          <Interval label="Synthetic customers" count={overall.responses} values={overall.intent_pct}/>
-          <div className="ticks">{[0,20,40,60,80,100].map(n => <span key={n}>{n}%</span>)}</div>
+          <h2>Purchase intent</h2>
+          <Interval label="Synthetic customers" count={overall.responses} values={enough && overall.intent_pct}/>
+          <p>Ranges require 15 usable responses overall, 10 per segment and variation in the responses.</p>
           <p>95% bootstrap intervals · {overall.responses} responses · {limits.model === 'mock' ? 'Random mock reactions' : 'Claude reactions'}</p>
         </div>
         <div className="panel">
           <h2>Intent by segment</h2>
           {Object.entries(segments).map(([name, group]) =>
-            <Interval key={name} label={name} count={group.responses} values={group.intent_pct}/>)}
+            <Interval key={name} label={name} count={group.responses} values={enough && group.responses >= 10 && group.intent_pct}/>)}
         </div>
       </div>
       <div className="panel concerns">
         <h2>Ranked objections</h2>
         <p>Share of simulated responses citing each concern</p>
-        {objections.map(({ topic, pct }, i) =>
+        {enough && objections.map(({ topic, pct }, i) =>
           <Interval key={topic} label={i + 1 + '. ' + topic} values={pct}/>)}
-        {!objections.length && <p>No objections recorded.</p>}
+        {!enough && <p>Insufficient evidence to rank objections.</p>}
+        {enough && !objections.length && <p>No objections recorded.</p>}
       </div>
     </div>
     {failed_responses > 0 && <p role="alert">{failed_responses} responses excluded.</p>}

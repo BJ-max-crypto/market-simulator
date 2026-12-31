@@ -24,21 +24,32 @@ def classify(matches):
     return LABELS.index(label) + 1 if count >= 2 else None
 
 
+MIN_OVERALL = 15
+MIN_SEGMENT = 10
+
+
 def aggregate(rows):
     if not rows:
         raise ValueError("No usable reactions")
 
+    enough = len(rows) >= MIN_OVERALL
+
+    def supported(flags):
+        if not enough or len(flags) < MIN_SEGMENT or len(set(flags)) < 2:
+            return None
+        return interval(flags, 1)
+
     def summary(group):
-        return {"responses": len(group), "intent_pct": interval([r[1] >= 4 for r in group], 1)}
+        return {"responses": len(group), "intent_pct": supported([r[1] >= 4 for r in group])}
 
     return {
         "badge": "EXPERIMENTAL",
-        "limits": {"model": f"{HAIKU} / {SONNET}", "seed": 1, "personas": 20, "version": "0.2"},
+        "limits": {"model": f"{HAIKU} / {SONNET}", "seed": 1, "personas": 20, "version": "0.3"},
         "failed_responses": 20 - len(rows),
         "overall": summary(rows),
         "segments": {s: summary([r for r in rows if r[0] == s]) for s in sorted({r[0] for r in rows})},
-        "objections": [{"topic": topic, "pct": interval([r[2] == topic for r in rows], 1)}
-                       for topic, _ in Counter(r[2] for r in rows).most_common() if topic != "None"],
+        "objections": [{"topic": topic, "pct": supported([r[2] == topic for r in rows])}
+                       for topic, _ in Counter(r[2] for r in rows).most_common() if enough and topic != "None"],
     }
 
 
