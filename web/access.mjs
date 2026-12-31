@@ -43,6 +43,7 @@ export async function workspace(req, res, verify, db) {
       '&select=id,status,consent_version,created_at,ideas(idea_text),reports(report)&order=created_at.desc');
     return res.json({ limit: founder.run_limit, runs });
   } catch (error) {
+    if (error.code === 'draft_rejected') return res.status(422).end();
     return res.status(error instanceof RangeError ? 429 : 503).end();
   }
 }

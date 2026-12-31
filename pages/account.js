@@ -91,6 +91,9 @@ function Dashboard({review}) {
       if (response.status === 503 && (await response.json().catch(()=>null))?.error === 'identity_unavailable') {
         return setError('Sapian could not confirm this session. No request was queued. Try again shortly.');
       }
+      if (response.status === 422) {
+        return setError('The database still counts question labels. Your draft is saved in this tab. Shorten it or ask the organizer to update the database.');
+      }
       if (response.status === 429) return setError('Your run limit or the daily beta limit has been reached.');
       if(response.status===403 || response.status===401)setData(null);
       if(response.status===403)return setError('An invitation and adult verification are required.');

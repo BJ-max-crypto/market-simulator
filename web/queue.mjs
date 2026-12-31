@@ -20,6 +20,9 @@ export async function database(path, args) {
   if (!response.ok) {
     const error = await response.json().catch(() => null);
     if (error?.message === 'Run limit reached') throw new RangeError('Quota');
+    if (path === 'rpc/enqueue_claude' && error?.message === 'Invalid idea' && args.body.length > 1000) {
+      throw Object.assign(new Error('Draft exceeds database limit'), {code:'draft_rejected'});
+    }
     throw new Error('Queue request failed');
   }
   const text = await response.text();

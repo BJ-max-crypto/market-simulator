@@ -54,3 +54,19 @@ test('the API reserves 1000 characters for answers alone', async()=>{
     if(n===1000) assert.equal(result.calls[1].args.body.length,1086);
   }
 });
+
+test('a legacy database rejecting a long draft returns a specific failure without retrying', async () => {
+  const res = {setHeader(){}, status(code){this.code=code; return this;}, end(){}};
+  const answers = Array(5).fill('a'.repeat(190)).concat('');
+  let attempts = 0;
+  await workspace({
+    method:'POST', headers:{authorization:'Bearer fixture'},
+    body:{answers, id:crypto.randomUUID(), consent:'beta-1'}
+  }, res, async () => 'user_A', async path => {
+    if (path.startsWith('founders?')) return [{owner_id:'user_A', invited_at:1, adult_confirmed_at:1}];
+    attempts++;
+    throw Object.assign(new Error(), {code:'draft_rejected'});
+  });
+  assert.equal(res.code,422);
+  assert.equal(attempts,1);
+});
