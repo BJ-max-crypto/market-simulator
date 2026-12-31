@@ -1,3 +1,4 @@
+import {sessionRequest} from '../web/session-request.mjs';
 import { clerkConfig } from '../web/clerk-config.mjs';
 import Head from 'next/head';
 import {PrivateGate, ReceiveDraft} from '../web/Identity';
@@ -9,7 +10,7 @@ import {restore,ideaText,answerLength} from '../web/intake.mjs';
 
 export default function Home({review,workspaceUrl,transfer,previewOrigin}) {
   const {isSignedIn,user}=useUser();
-  return <div className="shell">
+  return <div className="shell accountPage">
     <header><a href="/workspace">← Workspace</a>{isSignedIn && <div className="sapianUser">
       <span>{user.primaryEmailAddress?.emailAddress || user.fullName || 'Sapian account'}</span>
       <UserButton/>
@@ -33,6 +34,7 @@ function Dashboard({review}) {
       catch {setError('Could not restore the draft. Return to the workspace to review it.')}
     }
   },[review]);
+  const [denied, setDenied] = useState(false);
   const [offline, setOffline] = useState(false);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -46,16 +48,24 @@ function Dashboard({review}) {
     let timer;
     async function load() {
       try {
-        const response = await fetch('/workspace/api/run', {
-          headers: { Authorization: 'Bearer ' + await getToken() },
+        const response = await sessionRequest(getToken, token => fetch('/workspace/api/run', {
+          headers: { Authorization: 'Bearer ' + token },
           signal: AbortSignal.timeout(15000),
-        });
+        }));
         if (stopped) return;
+        if (response.status === 503 && (await response.json().catch(()=>null))?.error === 'identity_unavailable') {
+          if (stopped) return;
+          setOffline(false);
+          setData(null);
+          setError('Sapian verification is temporarily unavailable. Try again shortly.');
+          return;
+        }
         setOffline(false);
         if (response.status === 403 || response.status === 401) {
           setData(null);
-          setError(response.status === 403 ? 'Signed in with Sapian. This account needs a SIMULATE invitation and verified adult eligibility.' :
-            'Sign-in could not be verified. Check the configured workspace origin.');
+          setDenied(response.status === 403);
+          setError(response.status === 403 ? 'You’re signed in. Private runs require an invitation and verified adult eligibility.' :
+            'We couldn’t confirm your session. Try again or contact the beta organizer.');
           return;
         }
         if (!response.ok) throw new Error();
@@ -83,11 +93,11 @@ function Dashboard({review}) {
     setSending(true);
     setError('');
     try {
-      const response = await fetch('/workspace/api/run', {
+      const response = await sessionRequest(getToken, token => fetch('/workspace/api/run', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await getToken() },
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
         body: JSON.stringify({ answers, id, consent: 'beta-1' }), signal: AbortSignal.timeout(15000),
-      });
+      }));
       if (response.status === 503 && (await response.json().catch(()=>null))?.error === 'identity_unavailable') {
         return setError('Sapian could not confirm this session. No request was queued. Try again shortly.');
       }
@@ -95,7 +105,7 @@ function Dashboard({review}) {
         return setError('The database still counts question labels. Your draft is saved in this tab. Shorten it or ask the organizer to update the database.');
       }
       if (response.status === 429) return setError('Your run limit or the daily beta limit has been reached.');
-      if(response.status===403 || response.status===401)setData(null);
+      if(response.status===403 || response.status===401){setData(null);setDenied(response.status===403);}
       if(response.status===403)return setError('An invitation and adult verification are required.');
       if(response.status===401)return setError('Sign-in expired. Reload the workspace.');
       if (!response.ok) throw new Error();
@@ -120,7 +130,7 @@ function Dashboard({review}) {
     <div aria-live="polite">
       {offline && <p role="alert">Cannot refresh run status. Retrying in 10 seconds. Check history before submitting again.</p>}
       {error && <p role="alert">{error}</p>}
-      {!data ? (error ? <button onClick={()=>location.reload()}>Reload workspace</button> : "Checking access…") : busy && !error ? <section role="status">
+      {!data ? (error ? !denied && <button className="primary" onClick={()=>{setError('');refresh(n=>n+1)}}>Try again</button> : !offline && "Checking access…") : busy && !error ? <section role="status">
         <h2>{sending ? 'Submitting…' : current?.status === 'running' ? 'Running stress test…' : 'Waiting for the worker…'}</h2>
         {current && Date.now() - Date.parse(current.created_at) > 300000 &&
           <p role="alert">This run is delayed. The worker may be offline. Contact the organizer before resubmitting.</p>}

@@ -43,7 +43,15 @@ export async function sessionOwner(token, env, verify, getSession) {
   const {publishableKey} = clerkConfig(env);
   const authorizedParties = trustedOrigins(env);
   if (!publishableKey || !env.CLERK_SECRET_KEY || !authorizedParties.length) return null;
-  const claims = await verify(token, {secretKey:env.CLERK_SECRET_KEY, authorizedParties});
+  let claims;
+  try {
+    claims = await verify(token, {secretKey:env.CLERK_SECRET_KEY.trim(), authorizedParties});
+  } catch (error) {
+    if (['jwk-remote-failed-to-load','jwk-remote-invalid'].includes(error.reason)) {
+      throw Object.assign(new Error('Verification keys unavailable'), {name:'ClerkUnavailable'});
+    }
+    throw error;
+  }
   const host = Buffer.from(publishableKey.slice(8),'base64').toString().slice(0,-1);
   if (claims.iss !== 'https://' + host || !authorizedParties.includes(claims.azp)) return null;
   if (!claims.sid || (claims.sts !== undefined && claims.sts !== 'active')) return null;

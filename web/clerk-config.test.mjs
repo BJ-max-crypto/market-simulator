@@ -79,3 +79,10 @@ test('hosted login returns only to the fixed workspace path',()=>{
   }
 });
 import {portalUrl} from './clerk-config.mjs';
+
+test('a Clerk key service outage is distinct from a rejected session',async()=>{
+  const env={NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:key,CLERK_SECRET_KEY:'fixture'};
+  await assert.rejects(sessionOwner('token',env,async()=>{
+    throw Object.assign(new Error(),{reason:'jwk-remote-failed-to-load'});
+  }),{name:'ClerkUnavailable'});
+});

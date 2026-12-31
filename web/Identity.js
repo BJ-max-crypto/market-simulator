@@ -15,8 +15,8 @@ export function PrivateGate({review,children,workspaceUrl}){
   const [failed,setFailed]=useState(false);
   const destination=review?'/workspace/account?review=1':'/workspace/account';
   useEffect(()=>{
-    if(isLoaded)return;
-    const timer=setTimeout(()=>setDelayed(true),8000);
+    if(isLoaded){setDelayed(false);return;}
+    const timer=setTimeout(()=>setDelayed(true),15000);
     return ()=>clearTimeout(timer);
   },[isLoaded]);
   async function openPortal(register){
@@ -32,12 +32,10 @@ export function PrivateGate({review,children,workspaceUrl}){
   const signIn = workspaceUrl
     ? <a className="primary" href={portalUrl(review)}>Sign in with Sapian</a>
     : <button className="primary" onClick={()=>openPortal(false)}>Sign in with Sapian</button>;
-  if(!isLoaded)return delayed ? <div role="alert">
-    The workspace could not load your Sapian session.
-    {workspaceUrl && <p>{signIn}</p>}
-    <p>Your saved draft remains in this tab.</p>
-    <button onClick={()=>location.reload()}>Retry sign-in</button>
-  </div> : <p role="status">Loading Sapian sign-in…</p>;
+  if(!isLoaded)return delayed ? <div role="status">
+    <p>Connecting to Sapian is taking longer than usual.</p>
+    <button className="primary" onClick={()=>location.reload()}>Try again</button>
+  </div> : <p role="status">Checking your session…</p>;
   if(!isSignedIn)return <section className="authPanel">
     <h1>Private workspace</h1>
     <p>Use your Sapian account. Private stress tests require a SIMULATE invitation and verified adult eligibility.</p>
