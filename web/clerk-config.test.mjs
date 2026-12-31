@@ -101,7 +101,7 @@ test('server diagnostics use fixed codes without token or provider details',asyn
   const events=[];
   const verify=async()=>{throw Object.assign(new Error('sensitive'),{reason:'sensitive'})};
   await assert.rejects(sessionOwner('private',env,verify,null,null,code=>events.push(code)));
-  assert.deepEqual(events,['token_rejected']);
+  assert.deepEqual(events,['verification_unavailable']);
 });
 
 test('server credential failures never prompt a browser token refresh or database access', async()=>{
@@ -133,4 +133,29 @@ test('distinguish unmatched signing keys from expired sessions without granting 
     await assert.rejects(sessionOwner('fixture',env,verify,()=>assert.fail(),null,code=>events.push(code)));
   }
   assert.deepEqual(events,['signing_key_mismatch','expired']);
+});
+
+test('verification service failures stop after one browser request and never reach storage',async()=>{
+  const {workspace}=await import('./access.mjs');
+  const {sessionRequest}=await import('./session-request.mjs');
+  const env={NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:key,CLERK_SECRET_KEY:'fixture'};
+  for(const [error,code] of [
+    [new TypeError('fetch failed'),'verification_transport'],
+    [new SyntaxError('private upstream body'),'verification_response'],
+    [new DOMException('private','TimeoutError'),'verification_timeout'],
+    [new Error('private'),'verification_unavailable'],
+  ]){
+    const events=[];
+    let reads=0;
+    const response=await sessionRequest(()=>{reads++;return 'fixture'},async token=>{
+      const res={setHeader(){},status(code){this.status=code;return this},json(body){this.body=body},end(){}};
+      await workspace({method:'GET',headers:{authorization:'Bearer '+token}},res,
+        value=>sessionOwner(value,env,async()=>{throw error},null,null,event=>events.push(event)),()=>assert.fail());
+      return res;
+    });
+    assert.equal(response.status,503);
+    assert.deepEqual(response.body,{error:'identity_unavailable'});
+    assert.deepEqual(events,[code]);
+    assert.equal(reads,1);
+  }
 });

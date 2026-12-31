@@ -49,6 +49,8 @@ const rejectionCodes = new Map([
   ['token-not-active-yet', 'clock'],
   ['token-iat-in-the-future', 'clock'],
   ['token-invalid', 'invalid_token'],
+  ['token-invalid-algorithm', 'algorithm'],
+  ['token-verification-failed', 'verification_failed'],
 ]);
 
 export async function sessionOwner(token, env, verify, getSession, expectedSession, report = () => {}) {
@@ -67,13 +69,24 @@ export async function sessionOwner(token, env, verify, getSession, expectedSessi
   try {
     claims = await verify(token, {secretKey:env.CLERK_SECRET_KEY.trim(), authorizedParties});
   } catch (error) {
-    if (error.reason === 'secret-key-invalid') return configurationError('clerk_credentials');
-    if (['jwk-remote-failed-to-load','jwk-remote-invalid'].includes(error.reason)) {
-      report('verification_keys_unavailable');
-      throw Object.assign(new Error('Verification keys unavailable'), {name:'ClerkUnavailable'});
+    if (error?.reason === 'secret-key-invalid') return configurationError('clerk_credentials');
+    const rejected = rejectionCodes.get(error?.reason);
+    if (rejected) {
+      report(rejected);
+      throw error;
     }
-    report(rejectionCodes.get(error.reason) ?? 'token_rejected');
-    throw error;
+    // Clerk can propagate fetch and JSON errors directly. A fresh browser
+    // token cannot fix a failed server lookup. Keep private data closed.
+    let code = 'verification_unavailable';
+    if (['jwk-remote-failed-to-load','jwk-remote-invalid','jwk-remote-missing',
+      'jwk-local-missing','jwk-failed-to-resolve'].includes(error?.reason)) {
+      code = 'verification_keys_unavailable';
+    } else if (error instanceof SyntaxError) code = 'verification_response';
+    else if (['TimeoutError','AbortError'].includes(error?.name)) code = 'verification_timeout';
+    else if (error instanceof TypeError && error.message === 'fetch failed') code = 'verification_transport';
+    else if (error instanceof TypeError) code = 'verification_type_error';
+    report(code);
+    throw Object.assign(new Error('Session verification unavailable'), {name:'ClerkUnavailable'});
   }
   const host = Buffer.from(publishableKey.slice(8),'base64').toString().slice(0,-1);
   if (claims.iss !== 'https://' + host) return deny('issuer');
