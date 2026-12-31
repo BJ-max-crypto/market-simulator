@@ -34,3 +34,22 @@ export function sendDraft(answers, done) {
   window.addEventListener('message', receive);
   return () => finish('');
 }
+
+// Browser origin matters here. The proxy and the direct deployment can
+// present the same upstream Host header, so a server redirect could loop.
+export function startOnSapian(origin, live, answers) {
+  return Boolean(live && origin.endsWith('.vercel.app') && !answers.some(Boolean));
+}
+
+export function draftOrigins(env) {
+  const origins = new Set();
+  const preview = env.SIMULATE_PREVIEW_ORIGIN || '';
+  if (/^https:\/\/[a-z0-9-]+\.preview\.chatgpt\.site$/.test(preview)) origins.add(preview);
+  if (env.VERCEL_ENV === 'production') {
+    origins.add('https://market-simulator-green.vercel.app');
+    for (const host of [env.VERCEL_URL, env.VERCEL_BRANCH_URL]) {
+      if (/^market-simulator-[a-z0-9-]+\.vercel\.app$/.test(host)) origins.add('https://' + host);
+    }
+  }
+  return [...origins];
+}

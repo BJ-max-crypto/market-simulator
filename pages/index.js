@@ -1,4 +1,5 @@
 import {clerkConfig} from '../web/clerk-config.mjs';
+import {production,startOnSapian} from '../web/handoff.mjs';
 import {Identity} from '../web/Identity';
 import Head from 'next/head';
 import {useEffect,useRef,useState} from 'react';
@@ -36,12 +37,16 @@ export default function Workspace({clerkEnabled,workspaceUrl}){
   useEffect(()=>{
     try {
       const draft=restore(sessionStorage.getItem(key));
+      if (startOnSapian(location.origin, workspaceUrl, draft)) {
+        location.replace(production + '/workspace');
+        return;
+      }
       setAnswers(draft);
       setPosition(resumeStep(draft,sessionStorage.getItem(stepKey)));
       setSaved(true);
     }
     catch {setSaved(false);setPosition(0)}
-  },[]);
+  },[workspaceUrl]);
   function remember(step){
     setPosition(step);
     try {sessionStorage.setItem(stepKey,String(step))}

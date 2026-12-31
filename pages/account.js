@@ -1,3 +1,4 @@
+import {draftOrigins} from '../web/handoff.mjs';
 import {supportReference} from '../web/auth-status.mjs';
 import {sessionRequest} from '../web/session-request.mjs';
 import { clerkConfig } from '../web/clerk-config.mjs';
@@ -9,7 +10,7 @@ import Report from '../web/Report';
 
 import {restore,ideaText,answerLength} from '../web/intake.mjs';
 
-export default function Home({review,workspaceUrl,transfer,previewOrigin}) {
+export default function Home({review,workspaceUrl,transfer,senderOrigins}) {
   const {user}=useUser();
   const {sessionId,isLoaded,isSignedIn}=useAuth();
   const [verified,setVerified]=useState(null);
@@ -22,7 +23,7 @@ export default function Home({review,workspaceUrl,transfer,previewOrigin}) {
     </div>}</header>
     <Head><title>Private runs · SIMULATE</title></Head>
     <main className="flow">
-      {transfer ? <ReceiveDraft previewOrigin={previewOrigin}/> : <PrivateGate workspaceUrl={workspaceUrl} review={review}>
+      {transfer ? <ReceiveDraft senderOrigins={senderOrigins}/> : <PrivateGate workspaceUrl={workspaceUrl} review={review}>
         {(userId,sid)=><Dashboard key={sid} userId={userId} sessionId={sid} setVerified={setVerified} review={review}/>}
       </PrivateGate>}
     </main>
@@ -223,7 +224,6 @@ function Dashboard({review,userId,sessionId,setVerified}) {
 
 export function getServerSideProps({query,res}) {
   res.setHeader('Cache-Control','private, no-store');
-  const preview = process.env.SIMULATE_PREVIEW_ORIGIN || '';
-  const previewOrigin = /^https:\/\/[a-z0-9-]+\.preview\.chatgpt\.site$/.test(preview) ? preview : '';
-  return { props: { privateWorkspace:true, previewOrigin, transfer:query.transfer==='1' && query.review==='1', clerk: clerkConfig(process.env), review: query.review==='1' } };
+  const senderOrigins = draftOrigins(process.env);
+  return { props: { privateWorkspace:true, senderOrigins, transfer:query.transfer==='1' && query.review==='1', clerk: clerkConfig(process.env), review: query.review==='1' } };
 }

@@ -74,36 +74,45 @@ export function ReviewAction({answers, disabled, workspaceUrl}){
   </>;
 }
 
-export function ReceiveDraft({previewOrigin}){
-  const {isLoaded,isSignedIn}=useAuth();
-  const [saved,setSaved]=useState(false);
-  const [failed,setFailed]=useState(false);
+export function ReceiveDraft({senderOrigins}){
+  const [failure,setFailure]=useState('');
   useEffect(()=>{
     const source=window.opener;
-    if(location.origin!==production || !source || !previewOrigin) return setFailed(true);
+    if(location.origin!==production || !source || !senderOrigins.length) {
+      setFailure('This tab is not connected to the original draft.');
+      return;
+    }
+    function stop(){
+      clearTimeout(timer);
+      window.removeEventListener('message',receive);
+    }
     function receive(event){
-      if(!fromWindow(event,source,previewOrigin) || event.data?.type!=='simulate-draft')return;
+      if(!senderOrigins.some(origin=>fromWindow(event,source,origin)) ||
+        event.data?.type!=='simulate-draft') return;
+      stop();
       const answers=event.data.answers;
-      if(!validDraft(answers))return setFailed(true);
+      if(!validDraft(answers))return setFailure('Check the required answers and character limit in the original tab.');
       try {
         sessionStorage.setItem(draftKey, JSON.stringify(answers));
         sessionStorage.setItem(draftKey+'.step', String(answers.length));
-      } catch {return setFailed(true)}
-      window.removeEventListener('message',receive);
-      source.postMessage('simulate-saved',previewOrigin);
+      } catch {return setFailure('This browser could not save the draft in this tab.')}
+      source.postMessage('simulate-saved',event.origin);
       window.opener=null;
-      window.history.replaceState(window.history.state,'',reviewPath);
-      setSaved(true);
+      // Remove the transfer flag before Clerk loads or redirects. PrivateGate
+      // handles access exactly as it does for a draft created here.
+      location.replace(reviewPath);
     }
-    const timer=setTimeout(()=>setFailed(true),12000);
+    const timer=setTimeout(()=>{
+      stop();
+      setFailure('The original tab did not send a draft in time.');
+    },12000);
     window.addEventListener('message',receive);
-    source.postMessage('simulate-ready',previewOrigin);
-    return ()=>{clearTimeout(timer);window.removeEventListener('message',receive)};
-  },[previewOrigin]);
-  useEffect(()=>{
-    if(saved && isLoaded) location.replace(isSignedIn ? reviewPath : portalUrl(true));
-  },[saved,isLoaded,isSignedIn]);
-  if(saved)return <p>Draft received. Checking your session… <a href={reviewPath}>Continue</a></p>;
-  if(failed)return <p role="alert">Could not transfer your draft. Return to the original tab and check the preview configuration.</p>;
+    for(const origin of senderOrigins) source.postMessage('simulate-ready',origin);
+    return stop;
+  },[senderOrigins]);
+  if(failure)return <section className="centerStatus">
+    <p role="alert">{failure} Your original answers have not been deleted.</p>
+    <a href="/workspace">Back to workspace</a>
+  </section>;
   return <p role="status">Receiving your draft…</p>;
 }

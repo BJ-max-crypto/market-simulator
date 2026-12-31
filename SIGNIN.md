@@ -19,10 +19,18 @@ For production onboarding, start on https://simulate.sapian.io/workspace.
 The signed-out review button opens the shared portal in the same tab.
 An active session goes to confirmation. Consent is still required.
 
+When production Clerk is enabled, a fresh intake on a Vercel hostname moves
+to the Sapian workspace before any answers are entered. An existing draft
+stays in its original tab. Production accepts reviewed drafts from the exact
+market-simulator-green.vercel.app alias, current deployment and branch hosts
+provided by Vercel. The receiving tab checks the origin and opener and removes
+the transfer flag before the normal access check. Sending a draft grants no
+account access.
+
 To allow one private preview to send a reviewed draft, set
 SIMULATE_PREVIEW_ORIGIN on market-simulator in Vercel Production to the
 exact HTTPS preview origin you control, excluding the path and trailing slash.
-Redeploy after setting or removing it. Leave it unset to disable incoming
+Redeploy after setting or removing it. Leave it unset to disable Cloud preview
 transfers. The source tab keeps its copy. A second tab must load the updated
 account page, confirm the sender and save the draft before sign-in. Blocked
 popups or isolated browser windows can prevent the exchange. Keep the original
