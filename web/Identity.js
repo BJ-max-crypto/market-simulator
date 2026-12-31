@@ -1,22 +1,21 @@
 import {draftKey, fromWindow, production, reviewPath, sendDraft, validDraft} from './handoff.mjs';
 import {portalUrl} from './clerk-config.mjs';
-import {UserButton, useAuth, useClerk} from '@clerk/nextjs';
+import {useAuth, useClerk} from '@clerk/nextjs';
 import {useState,useEffect,useRef} from 'react';
 
 export function Identity(){
-  const {isSignedIn}=useAuth();
-  return isSignedIn ? <UserButton/> : <a className="loginLink" href="/workspace/account">Sign in</a>;
+  return <a className="loginLink" href="/workspace/account">Private runs</a>;
 }
 
 export function PrivateGate({review,children,workspaceUrl}){
-  const {isLoaded,isSignedIn,userId}=useAuth();
+  const {isLoaded,isSignedIn,userId,sessionId}=useAuth();
   const [delayed,setDelayed]=useState(false);
   const clerk=useClerk();
   const [failed,setFailed]=useState(false);
   const destination=review?'/workspace/account?review=1':'/workspace/account';
   useEffect(()=>{
     if(isLoaded){setDelayed(false);return;}
-    const timer=setTimeout(()=>setDelayed(true),15000);
+    const timer=setTimeout(()=>setDelayed(true),7500);
     return ()=>clearTimeout(timer);
   },[isLoaded]);
   async function openPortal(register){
@@ -45,7 +44,7 @@ export function PrivateGate({review,children,workspaceUrl}){
     </div>
     {failed && <p role="alert">Could not open Sapian accounts. Check your connection and try again.</p>}
   </section>;
-  return children(userId);
+  return children(userId,sessionId);
 }
 
 export function ReviewAction({answers, disabled, workspaceUrl}){

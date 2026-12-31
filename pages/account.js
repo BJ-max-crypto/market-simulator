@@ -3,29 +3,53 @@ import { clerkConfig } from '../web/clerk-config.mjs';
 import Head from 'next/head';
 import {PrivateGate, ReceiveDraft} from '../web/Identity';
 import {UserButton, useAuth, useUser} from '@clerk/nextjs';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import Report from '../web/Report';
 
 import {restore,ideaText,answerLength} from '../web/intake.mjs';
 
 export default function Home({review,workspaceUrl,transfer,previewOrigin}) {
-  const {isSignedIn,user}=useUser();
+  const {user}=useUser();
+  const {sessionId,isLoaded,isSignedIn}=useAuth();
+  const [verified,setVerified]=useState(null);
+  const showProfile=isLoaded && isSignedIn && user && verified &&
+    verified.userId===user.id && verified.sessionId===sessionId;
   return <div className="shell accountPage">
-    <header><a href="/workspace">← Workspace</a>{isSignedIn && <div className="sapianUser">
+    <header><a href="/workspace">← Workspace</a>{showProfile && <div className="sapianUser">
       <span>{user.primaryEmailAddress?.emailAddress || user.fullName || 'Sapian account'}</span>
       <UserButton/>
     </div>}</header>
     <Head><title>Private runs · SIMULATE</title></Head>
     <main className="flow">
       {transfer ? <ReceiveDraft previewOrigin={previewOrigin}/> : <PrivateGate workspaceUrl={workspaceUrl} review={review}>
-        {userId=><Dashboard key={userId} review={review}/>}
+        {(userId,sid)=><Dashboard key={sid} userId={userId} sessionId={sid} setVerified={setVerified} review={review}/>}
       </PrivateGate>}
     </main>
   </div>;
 }
 
-function Dashboard({review}) {
+function Dashboard({review,userId,sessionId,setVerified}) {
   const { getToken } = useAuth();
+  const readToken = useRef(getToken);
+  useEffect(() => { readToken.current = getToken; }, [getToken]);
+  useEffect(() => {
+    function reset() {
+      setVerified(null);
+      setData(null);
+      setError('');
+      setDenied(false);
+      refresh(value => value + 1);
+    }
+    function restored(event) {
+      if (event.persisted) reset();
+    }
+    window.addEventListener('pageshow', restored);
+    return () => {
+      window.removeEventListener('pageshow', restored);
+      setVerified(null);
+    };
+  }, [setVerified]);
+
   const [answers, setAnswers] = useState(null);
   const idea = answers ? ideaText(answers) : '';
   useEffect(()=>{
@@ -45,46 +69,56 @@ function Dashboard({review}) {
 
   useEffect(() => {
     let stopped = false;
+    const controller = new AbortController();
     let timer;
     async function load() {
       try {
-        const response = await sessionRequest(getToken, token => fetch('/workspace/api/run', {
-          headers: { Authorization: 'Bearer ' + token },
-          signal: AbortSignal.timeout(15000),
+        const response = await sessionRequest(options => readToken.current(options), token => fetch('/workspace/api/run', {
+          headers: { 'X-Simulate-Session': sessionId, Authorization: 'Bearer ' + token },
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
         }));
         if (stopped) return;
         if (response.status === 503 && (await response.json().catch(()=>null))?.error === 'identity_unavailable') {
           if (stopped) return;
           setOffline(false);
+          setVerified(null);
           setData(null);
           setError('Sapian verification is temporarily unavailable. Try again shortly.');
           return;
         }
         setOffline(false);
         if (response.status === 403 || response.status === 401) {
+          setVerified(null);
           setData(null);
           setDenied(response.status === 403);
-          setError(response.status === 403 ? 'You’re signed in. Private runs require an invitation and verified adult eligibility.' :
-            'We couldn’t confirm your session. Try again or contact the beta organizer.');
+          setError(response.status === 403 ? 'Private runs require a SIMULATE invitation and verified adult eligibility.' :
+            'We couldn’t verify this Sapian session. Try again or contact the beta organizer.');
           return;
         }
         if (!response.ok) throw new Error();
         const next = await response.json();
         if (stopped) return;
+        setVerified({userId,sessionId});
         setData(next);
         if (next.runs.some(r => ['queued', 'running'].includes(r.status))) {
           timer = setTimeout(load, 3000);
         }
-      } catch {
+      } catch (error) {
         if (!stopped) {
+          setVerified(null);
+          setData(null);
+          if (error.name === 'SessionTimeout') {
+            setError('Sapian took too long to respond. Please try again.');
+            return;
+          }
           setOffline(true);
           timer = setTimeout(load, 10000);
         }
       }
     }
     load();
-    return () => { stopped = true; clearTimeout(timer); };
-  }, [getToken, revision]);
+    return () => { stopped = true; controller.abort(); clearTimeout(timer); };
+  }, [revision, sessionId, userId, setVerified]);
 
   async function submit(event) {
     event.preventDefault();
@@ -93,19 +127,21 @@ function Dashboard({review}) {
     setSending(true);
     setError('');
     try {
-      const response = await sessionRequest(getToken, token => fetch('/workspace/api/run', {
+      const response = await sessionRequest(options => readToken.current(options), token => fetch('/workspace/api/run', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        headers: { 'X-Simulate-Session': sessionId, 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
         body: JSON.stringify({ answers, id, consent: 'beta-1' }), signal: AbortSignal.timeout(15000),
       }));
       if (response.status === 503 && (await response.json().catch(()=>null))?.error === 'identity_unavailable') {
+        setVerified(null);
+        setData(null);
         return setError('Sapian could not confirm this session. No request was queued. Try again shortly.');
       }
       if (response.status === 422) {
         return setError('The database still counts question labels. Your draft is saved in this tab. Shorten it or ask the organizer to update the database.');
       }
       if (response.status === 429) return setError('Your run limit or the daily beta limit has been reached.');
-      if(response.status===403 || response.status===401){setData(null);setDenied(response.status===403);}
+      if(response.status===403 || response.status===401){setVerified(null);setData(null);setDenied(response.status===403);}
       if(response.status===403)return setError('An invitation and adult verification are required.');
       if(response.status===401)return setError('Sign-in expired. Reload the workspace.');
       if (!response.ok) throw new Error();
@@ -127,10 +163,10 @@ function Dashboard({review}) {
   const report = result?.limits?.model?.startsWith('claude-') ? result : null;
   const busy = sending || (selected && !report && !['completed','failed'].includes(current?.status));
   return <>
-    <div aria-live="polite">
+    <div aria-live="polite" className={!data || busy ? "centerStatus" : undefined}>
       {offline && <p role="alert">Cannot refresh run status. Retrying in 10 seconds. Check history before submitting again.</p>}
       {error && <p role="alert">{error}</p>}
-      {!data ? (error ? !denied && <button className="primary" onClick={()=>{setError('');refresh(n=>n+1)}}>Try again</button> : !offline && "Checking access…") : busy && !error ? <section role="status">
+      {!data ? (error ? !denied && <button className="primary" onClick={()=>{setError('');refresh(n=>n+1)}}>Try again</button> : !offline && <p role="status">Checking workspace access…</p>) : busy && !error ? <section role="status">
         <h2>{sending ? 'Submitting…' : current?.status === 'running' ? 'Running stress test…' : 'Waiting for the worker…'}</h2>
         {current && Date.now() - Date.parse(current.created_at) > 300000 &&
           <p role="alert">This run is delayed. The worker may be offline. Contact the organizer before resubmitting.</p>}

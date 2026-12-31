@@ -39,34 +39,41 @@ export function trustedOrigins(env) {
   return [...origins];
 }
 
-export async function sessionOwner(token, env, verify, getSession) {
+export async function sessionOwner(token, env, verify, getSession, expectedSession, report = () => {}) {
+  function deny(reason) {
+    report(reason);
+    return null;
+  }
   const {publishableKey} = clerkConfig(env);
   const authorizedParties = trustedOrigins(env);
-  if (!publishableKey || !env.CLERK_SECRET_KEY || !authorizedParties.length) return null;
+  if (!publishableKey || !env.CLERK_SECRET_KEY || !authorizedParties.length) return deny('configuration');
   let claims;
   try {
     claims = await verify(token, {secretKey:env.CLERK_SECRET_KEY.trim(), authorizedParties});
   } catch (error) {
     if (['jwk-remote-failed-to-load','jwk-remote-invalid'].includes(error.reason)) {
+      report('verification_keys_unavailable');
       throw Object.assign(new Error('Verification keys unavailable'), {name:'ClerkUnavailable'});
     }
+    report(error.reason === 'token-invalid-authorized-parties' ? 'origin' : 'token_rejected');
     throw error;
   }
   const host = Buffer.from(publishableKey.slice(8),'base64').toString().slice(0,-1);
-  if (claims.iss !== 'https://' + host || !authorizedParties.includes(claims.azp)) return null;
-  if (!claims.sid || (claims.sts !== undefined && claims.sts !== 'active')) return null;
-  if (!/^user_[a-zA-Z0-9]+$/.test(claims.sub)) return null;
-  // Recheck revocation before reserving a slot. History polling uses the short-lived token.
-  if (getSession) {
-    let session;
-    try {
-      session = await getSession(claims.sid);
-    } catch (error) {
-      if (error.status === 404) return null;
-      throw Object.assign(new Error('Session lookup unavailable'), {name:'ClerkUnavailable'});
-    }
-    if (session?.status !== 'active' || session.id !== claims.sid || session.userId !== claims.sub) return null;
+  if (claims.iss !== 'https://' + host) return deny('issuer');
+  if (!authorizedParties.includes(claims.azp)) return deny('origin');
+  if (!claims.sid || (claims.sts !== undefined && claims.sts !== 'active')) return deny('session_inactive');
+  if (!/^user_[a-zA-Z0-9]+$/.test(claims.sub)) return deny('subject');
+  // A session switch during a request must never cross account boundaries.
+  if (!getSession || (expectedSession !== undefined && expectedSession !== claims.sid)) return deny('session_changed');
+  let session;
+  try {
+    session = await getSession(claims.sid);
+  } catch (error) {
+    if (error.status === 404) return deny('session_missing');
+    report(error.status === 401 ? 'clerk_credentials' : 'session_lookup_unavailable');
+    throw Object.assign(new Error('Session lookup unavailable'), {name:'ClerkUnavailable'});
   }
+  if (session?.status !== 'active' || session.id !== claims.sid || session.userId !== claims.sub) return deny('session_mismatch');
   return claims.sub;
 }
 

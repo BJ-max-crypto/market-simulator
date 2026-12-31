@@ -165,3 +165,34 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .accountPage .report, .accountPage .history {text-align:left}
 .accountPage .consent {justify-content:center}
 .accountPage .sapianUser {max-width:100%}
+
+.shell main.centerStatus, .accountPage main.flow:has(.centerStatus) {
+  margin-block:auto;
+  padding-block:32px 96px;
+  text-align:center;
+}
+.centerStatus, .accountPage main.flow > [role=status], .accountPage .authPanel {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:20px;
+}
+.shell .centerStatus > p, .accountPage main.flow > [role=status] p,
+.accountPage .centerStatus > section, .shell .centerStatus [role=alert] {
+  margin:0 auto;
+  max-width:36ch;
+  border:0;
+  padding:0;
+  text-align:center;
+  text-wrap:balance;
+}
+.centerStatus button, .accountPage [role=status] button {
+  background:#090909;
+  color:white;
+  padding:12px 24px;
+  border-radius:99px;
+  min-height:44px;
+}
+.centerStatus [role=status] p {margin-block:16px}
+.centerStatus [role=alert] button {display:block;margin:20px auto 0}

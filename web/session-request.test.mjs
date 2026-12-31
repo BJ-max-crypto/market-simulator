@@ -22,3 +22,13 @@ test('never submit with a missing token or retry a denial or uncertain submissio
     assert.equal(calls,1);
   }
 });
+
+test('a stalled Clerk token cannot block the screen or send a late request',async()=>{
+  let resolve;
+  const pending=new Promise(done=>{resolve=done});
+  let sends=0;
+  await assert.rejects(sessionRequest(()=>pending,()=>sends++,5),{name:'SessionTimeout'});
+  resolve('late');
+  await Promise.resolve();
+  assert.equal(sends,0);
+});

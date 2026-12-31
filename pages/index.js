@@ -104,8 +104,8 @@ export default function Workspace({clerkEnabled,workspaceUrl}){
     </main>}
     {page==='Account' && <Account clear={clear} hasData={draft||seen}/>}
     {page==='Storage error' && <main role="alert">Browser storage is blocked. Close this tab to clear session data.</main>}
-    {page==='Loading' && <main role="status">Opening the sample report… <Button onClick={back}>Cancel</Button></main>}
-    {page==='Error' && <main><ErrorState id={request.current} retry={sample}/></main>}
+    {page==='Loading' && <main className="centerStatus" role="status">Opening the sample report… <Button onClick={back}>Cancel</Button></main>}
+    {page==='Error' && <main className="centerStatus"><ErrorState id={request.current} retry={sample}/></main>}
     {page==='Methods' && <main className="flow"><h1>Methods</h1>
       <p>The sample averages purchase likelihood across synthetic profiles. Its ranges reflect resampling within the file. Real-world demand remains unknown.</p>
       <p>Backtest results: not yet published.</p><Button onClick={sample}>View sample and methods</Button></main>}

@@ -33,7 +33,7 @@ test('only active Sapian sessions issued for the workspace identify an owner',as
     assert.equal(token,'token');
     assert.deepEqual(opts.authorizedParties,[claims.azp]);
     return {...claims,...changes};
-  });
+  },async id=>({id,userId:claims.sub,status:'active'}));
   assert.equal(await check({}),'user_A');
   for(const change of [{sts:'pending'},{sid:null},{iss:'https://other.example'},{azp:'https://pane.sapian.io'},{sub:'other'}]){
     assert.equal(await check(change),null);
@@ -85,4 +85,21 @@ test('a Clerk key service outage is distinct from a rejected session',async()=>{
   await assert.rejects(sessionOwner('token',env,async()=>{
     throw Object.assign(new Error(),{reason:'jwk-remote-failed-to-load'});
   }),{name:'ClerkUnavailable'});
+});
+
+test('a changed browser session cannot use the previous account request',async()=>{
+  const env={NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:key,CLERK_SECRET_KEY:'fixture'};
+  const claims={iss:'https://fixture.example.com',sid:'sess_B',sub:'user_B',azp:'http://localhost:3000'};
+  const lookup=async()=>({id:'sess_B',userId:'user_B',status:'active'});
+  assert.equal(await sessionOwner('token',env,async()=>claims,lookup,'sess_A'),null);
+  assert.equal(await sessionOwner('token',env,async()=>claims,lookup,'sess_B'),'user_B');
+  assert.equal(await sessionOwner('token',env,async()=>claims),null);
+});
+
+test('server diagnostics use fixed codes without token or provider details',async()=>{
+  const env={NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:key,CLERK_SECRET_KEY:'fixture'};
+  const events=[];
+  const verify=async()=>{throw Object.assign(new Error('sensitive'),{reason:'sensitive'})};
+  await assert.rejects(sessionOwner('private',env,verify,null,null,code=>events.push(code)));
+  assert.deepEqual(events,['token_rejected']);
 });
