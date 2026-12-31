@@ -69,3 +69,13 @@ test('Sapian production uses the hosted portal and only the SIMULATE origin',()=
   assert.deepEqual(trustedOrigins({...env,SIMULATE_ORIGIN:'https://old.vercel.app'}),['https://simulate.sapian.io']);
   assert.deepEqual(trustedOrigins({...env,VERCEL_ENV:'preview'}),['https://simulate.sapian.io']);
 });
+
+test('hosted login returns only to the fixed workspace path',()=>{
+  for (const review of [true,false]) {
+    const url=new URL(portalUrl(review));
+    assert.equal(url.origin+url.pathname,'https://accounts.sapian.io/sign-in');
+    assert.equal(url.searchParams.get('redirect_url'),
+      'https://simulate.sapian.io/workspace/account'+(review?'?review=1':''));
+  }
+});
+import {portalUrl} from './clerk-config.mjs';

@@ -61,3 +61,9 @@ export async function sessionOwner(token, env, verify, getSession) {
   }
   return claims.sub;
 }
+
+export function portalUrl(review) {
+  const url = new URL('https://accounts.sapian.io/sign-in');
+  url.searchParams.set('redirect_url', sapianOrigin + '/workspace/account' + (review ? '?review=1' : ''));
+  return url.href;
+}
