@@ -1,8 +1,9 @@
+import {ReviewAction} from './Identity';
 import {useState,useEffect,useRef} from 'react';
 import {questions,total,hint,answerLength} from './intake.mjs';
 import {Button,ProgressBar} from './UI';
 
-export default function Intake({position:step,remember:move,answers,update,leave,run,saved}){
+export default function Intake({position:step,remember:move,answers,update,leave,clerkEnabled,workspaceUrl,saved}){
   const [editing,edit]=useState(false);
   const [error,show]=useState(false);
   const field=useRef(null);
@@ -40,9 +41,11 @@ export default function Intake({position:step,remember:move,answers,update,leave
           {hint(i,answers[i]) && <small>{hint(i,answers[i])}</small>}</div>
         <Button aria-label={'Edit '+label} onClick={()=>{move(i);edit(true)}}>Edit</Button>
       </div>)}
-      <p>Invited adults only. Sign in with Sapian to review your submission before sending it to Anthropic.</p>
+      <p>Invited adults only. Confirm your draft before sending it to Anthropic.</p>
       <p>{answerLength(answers)} / 1000 answer characters. {!saved ? "Enable tab storage to continue." : answerLength(answers)>1000 ? "Shorten your answers to continue." : ""}</p>
-      <Button className="primary" disabled={!saved || answerLength(answers)>1000} onClick={run}>Continue to private run</Button>
+      {clerkEnabled ? <ReviewAction answers={answers} workspaceUrl={workspaceUrl}
+        disabled={!saved || answerLength(answers)>1000}/> :
+        <p role="alert">Sapian sign-in needs configuration. Keep this tab open to retain your draft.</p>}
     </> : <>
       <h1><label htmlFor="answer">{questions[step][1]}</label></h1>
       {optional && <small>Optional</small>}

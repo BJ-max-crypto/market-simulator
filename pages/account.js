@@ -1,13 +1,13 @@
 import { clerkConfig } from '../web/clerk-config.mjs';
 import Head from 'next/head';
-import {PrivateGate} from '../web/Identity';
+import {PrivateGate, ReceiveDraft} from '../web/Identity';
 import {UserButton, useAuth, useUser} from '@clerk/nextjs';
 import { useEffect, useState } from 'react';
 import Report from '../web/Report';
 
 import {restore,ideaText,answerLength} from '../web/intake.mjs';
 
-export default function Home({review,workspaceUrl}) {
+export default function Home({review,workspaceUrl,transfer,previewOrigin}) {
   const {isSignedIn,user}=useUser();
   return <div className="shell">
     <header><a href="/workspace">← Workspace</a>{isSignedIn && <div className="sapianUser">
@@ -16,9 +16,9 @@ export default function Home({review,workspaceUrl}) {
     </div>}</header>
     <Head><title>Private runs · SIMULATE</title></Head>
     <main className="flow">
-      <PrivateGate workspaceUrl={workspaceUrl} review={review}>
+      {transfer ? <ReceiveDraft previewOrigin={previewOrigin}/> : <PrivateGate workspaceUrl={workspaceUrl} review={review}>
         {userId=><Dashboard key={userId} review={review}/>}
-      </PrivateGate>
+      </PrivateGate>}
     </main>
   </div>;
 }
@@ -156,5 +156,7 @@ function Dashboard({review}) {
 
 export function getServerSideProps({query,res}) {
   res.setHeader('Cache-Control','private, no-store');
-  return { props: { privateWorkspace:true, clerk: clerkConfig(process.env), review: query.review==='1' } };
+  const preview = process.env.SIMULATE_PREVIEW_ORIGIN || '';
+  const previewOrigin = /^https:\/\/[a-z0-9-]+\.preview\.chatgpt\.site$/.test(preview) ? preview : '';
+  return { props: { privateWorkspace:true, previewOrigin, transfer:query.transfer==='1' && query.review==='1', clerk: clerkConfig(process.env), review: query.review==='1' } };
 }

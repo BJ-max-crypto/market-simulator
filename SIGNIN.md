@@ -12,3 +12,18 @@ where id ~ '^user_[a-zA-Z0-9]+$' on conflict (owner_id) do nothing;
 ```
 
 5. With the worker online, have that eligible tester open https://simulate.sapian.io/workspace, complete the draft in one tab, sign in, confirm consent and submit once. Verify the report survives reload and signing out blocks private history.
+
+## Review from a private Cloud preview
+
+For production onboarding, start on https://simulate.sapian.io/workspace.
+The signed-out review button opens the shared portal in the same tab.
+An active session goes to confirmation. Consent is still required.
+
+To allow one private preview to send a reviewed draft, set
+SIMULATE_PREVIEW_ORIGIN on market-simulator in Vercel Production to the
+exact HTTPS preview origin you control, excluding the path and trailing slash.
+Redeploy after setting or removing it. Leave it unset to disable incoming
+transfers. The source tab keeps its copy. A second tab must load the updated
+account page, confirm the sender and save the draft before sign-in. Blocked
+popups or isolated browser windows can prevent the exchange. Keep the original
+tab open until confirmation. No answer text goes in a URL or to Clerk.

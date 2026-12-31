@@ -21,7 +21,7 @@ function Account({clear,hasData}){
   </main>;
 }
 
-export default function Workspace({clerkEnabled}){
+export default function Workspace({clerkEnabled,workspaceUrl}){
   const [page,setPage]=useState('Draft');
   const [position,setPosition]=useState(null);
   const [answers,setAnswers]=useState(()=>restore(null));
@@ -89,7 +89,7 @@ export default function Workspace({clerkEnabled}){
     {page!=='Draft' && <header><Button className="brand" onClick={()=>go('History')}>SIMULATE</Button>
       <nav>{link('History')}{link('Account')}{clerkEnabled && <Identity/>}</nav></header>}
     {page==='Draft' && position!==null && <Intake position={position} remember={remember} answers={answers} update={update} leave={()=>go('History')} saved={saved}
-      run={()=>window.location.assign('/workspace/account?review=1')}/>}
+      clerkEnabled={clerkEnabled} workspaceUrl={workspaceUrl}/>}
     {page==='History' && <main className="flow"><h1>History</h1><p><a href="/workspace/account">View private runs →</a></p>
       {!draft && !seen && <EmptyState>No drafts or viewed reports in this tab.</EmptyState>}
       <div><Button className="primary" onClick={start}>{draft?'Resume draft':'New stress test'} →</Button></div>
