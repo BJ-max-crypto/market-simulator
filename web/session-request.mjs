@@ -1,4 +1,4 @@
-// Only retry an explicit rejection. The API checks identity before queuing work.
+// Only replay an explicitly expired token, and only if Clerk replaces it.
 export async function sessionRequest(getToken, send, timeoutMs = 6000) {
   async function read(options) {
     let timer;
@@ -15,10 +15,10 @@ export async function sessionRequest(getToken, send, timeoutMs = 6000) {
     }
   }
   const token = await read();
-  if (token) {
-    const response = await send(token);
-    if (response.status !== 401) return response;
-  }
+  const response = token ? await send(token) : null;
+  if (response && (response.status !== 401 ||
+      response.headers?.get('X-Simulate-Auth') !== 'EXPIRED')) return response;
   const fresh = await read({skipCache:true});
-  return fresh ? send(fresh) : new Response(null, {status:401});
+  if (fresh && fresh !== token) return send(fresh);
+  return response ?? new Response(null, {status:401, headers:{'X-Simulate-Auth':'BROWSER'}});
 }

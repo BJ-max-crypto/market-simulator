@@ -1,3 +1,4 @@
+import {supportReference} from '../web/auth-status.mjs';
 import {sessionRequest} from '../web/session-request.mjs';
 import { clerkConfig } from '../web/clerk-config.mjs';
 import Head from 'next/head';
@@ -38,6 +39,7 @@ function Dashboard({review,userId,sessionId,setVerified}) {
       setData(null);
       setError('');
       setDenied(false);
+      setReference('');
       refresh(value => value + 1);
     }
     function restored(event) {
@@ -62,6 +64,7 @@ function Dashboard({review,userId,sessionId,setVerified}) {
   const [offline, setOffline] = useState(false);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
+  const [reference, setReference] = useState('');
   const [selected, select] = useState(null);
   const [request, setRequest] = useState(null);
   const [sending, setSending] = useState(false);
@@ -80,6 +83,7 @@ function Dashboard({review,userId,sessionId,setVerified}) {
         if (stopped) return;
         const failure = response.status === 503 ? (await response.json().catch(()=>null))?.error : null;
         if (stopped) return;
+        setReference(response.status === 401 || failure?.startsWith('identity_') ? supportReference(response) : '');
         if (failure === 'identity_configuration') return showConfigurationError();
         if (failure === 'identity_unavailable') {
           setOffline(false);
@@ -127,7 +131,7 @@ function Dashboard({review,userId,sessionId,setVerified}) {
     setData(null);
     setOffline(false);
     setDenied(true);
-    setError('Sapian sign-in needs a server configuration fix. Please contact the beta organizer with code AUTH-CONFIG.');
+    setError('Sapian sign-in needs a server configuration fix. Please contact the beta organizer with the code below.');
   }
 
   async function submit(event) {
@@ -143,6 +147,7 @@ function Dashboard({review,userId,sessionId,setVerified}) {
         body: JSON.stringify({ answers, id, consent: 'beta-1' }), signal: AbortSignal.timeout(15000),
       }));
       const failure = response.status === 503 ? (await response.json().catch(()=>null))?.error : null;
+      setReference(response.status === 401 || failure?.startsWith('identity_') ? supportReference(response) : '');
       if (failure === 'identity_configuration') return showConfigurationError();
       if (failure === 'identity_unavailable') {
         setVerified(null);
@@ -178,7 +183,8 @@ function Dashboard({review,userId,sessionId,setVerified}) {
     <div aria-live="polite" className={!data || busy ? "centerStatus" : undefined}>
       {offline && <p role="alert">Cannot refresh run status. Retrying in 10 seconds. Check history before submitting again.</p>}
       {error && <p role="alert">{error}</p>}
-      {!data ? (error ? !denied && <button className="primary" onClick={()=>{setError('');refresh(n=>n+1)}}>Try again</button> : !offline && <p role="status">Checking workspace access…</p>) : busy && !error ? <section role="status">
+      {error && reference && <small>{reference}</small>}
+      {!data ? (error ? !denied && <button className="primary" onClick={()=>{setError('');setReference('');refresh(n=>n+1)}}>Try again</button> : !offline && <p role="status">Checking workspace access…</p>) : busy && !error ? <section role="status">
         <h2>{sending ? 'Submitting…' : current?.status === 'running' ? 'Running stress test…' : 'Waiting for the worker…'}</h2>
         {current && Date.now() - Date.parse(current.created_at) > 300000 &&
           <p role="alert">This run is delayed. The worker may be offline. Contact the organizer before resubmitting.</p>}
