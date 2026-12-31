@@ -71,3 +71,15 @@ portal at https://accounts.sapian.io allows returns to
 https://simulate.sapian.io/workspace/account with and without ?review=1.
 Verify sign-out returns to /workspace and that private runs still require
 an invited adult account. Run npm run check:services separately.
+
+### Worker supervision
+
+Run one worker on an always-on Linux host with Python 3.12 and systemd.
+Place this checkout at /opt/market-simulator, readable by a dedicated unprivileged
+simulate user. Supply SUPABASE_URL, SUPABASE_SECRET_KEY and ANTHROPIC_API_KEY
+through /etc/simulate-worker.env (root-owned, mode 600). Install the unit
+with `sudo install -m 644 scripts/simulate-worker.service /etc/systemd/system/`,
+then run `sudo systemctl daemon-reload` and
+`sudo systemctl enable --now simulate-worker`. Check
+`systemctl status simulate-worker` and restart the service after updates.
+For a temporary foreground run use `npm run worker:claude`.

@@ -1,4 +1,5 @@
 """Private Claude queue consumer. Run from the repository root."""
+from http.client import HTTPException
 import json
 import os
 import time
@@ -27,12 +28,20 @@ def process_next(call=rpc, generator=generate):
     usage = Messages()
     try:
         result = generator(job["idea"], usage)
-    except (OSError, ValueError, KeyError, AttributeError, TypeError, IndexError):
+    except (OSError, HTTPException, ValueError, KeyError, AttributeError, TypeError, IndexError):
         result = None
     finally:
         print(f"tokens={usage.tokens} estimated_cost_usd={usage.cost:.6f}", flush=True)
-    saved = call("finish_claude", job_id=job["id"], lease=job["lease"],
-                 result=result, token_count=usage.tokens, cost_usd=usage.cost)
+    # Retry only the lease-protected write, never a billable generation.
+    for attempt in range(3):
+        try:
+            saved = call("finish_claude", job_id=job["id"], lease=job["lease"],
+                         result=result, token_count=usage.tokens, cost_usd=usage.cost)
+            break
+        except (OSError, HTTPException):
+            if attempt == 2:
+                raise
+            time.sleep(2 ** attempt)
     if not saved:
         return "expired"
     return "completed" if result else "failed"
@@ -42,6 +51,7 @@ def main():
     for name in ("ANTHROPIC_API_KEY", "SUPABASE_URL", "SUPABASE_SECRET_KEY"):
         if not os.getenv(name):
             raise SystemExit(f"Missing {name}")
+    print("Claude worker started", flush=True)
     while True:
         try:
             status = process_next()
@@ -49,7 +59,7 @@ def main():
                 time.sleep(3)
             else:
                 print(status, flush=True)
-        except (OSError, ValueError, KeyError, TypeError):
+        except (OSError, HTTPException, ValueError, KeyError, TypeError):
             print("Queue unavailable. Check migration and worker configuration.", flush=True)
             time.sleep(15)
 

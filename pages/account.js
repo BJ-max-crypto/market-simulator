@@ -32,6 +32,7 @@ function Dashboard({review}) {
       catch {setError('Could not restore the draft. Return to the workspace to review it.')}
     }
   },[review]);
+  const [offline, setOffline] = useState(false);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [selected, select] = useState(null);
@@ -49,6 +50,7 @@ function Dashboard({review}) {
           signal: AbortSignal.timeout(15000),
         });
         if (stopped) return;
+        setOffline(false);
         if (response.status === 403 || response.status === 401) {
           setData(null);
           setError(response.status === 403 ? 'Signed in with Sapian. This account needs a SIMULATE invitation and verified adult eligibility.' :
@@ -63,7 +65,10 @@ function Dashboard({review}) {
           timer = setTimeout(load, 3000);
         }
       } catch {
-        if (!stopped) setError('Private runs unavailable. Reload to retry. If this continues, ask the organizer to check the Supabase queue migration.');
+        if (!stopped) {
+          setOffline(true);
+          timer = setTimeout(load, 10000);
+        }
       }
     }
     load();
@@ -109,9 +114,12 @@ function Dashboard({review}) {
   const busy = sending || (selected && !report && !['completed','failed'].includes(current?.status));
   return <>
     <div aria-live="polite">
+      {offline && <p role="alert">Cannot refresh run status. Retrying in 10 seconds. Check history before submitting again.</p>}
       {error && <p role="alert">{error}</p>}
       {!data ? (error ? <button onClick={()=>location.reload()}>Reload workspace</button> : "Checking access…") : busy && !error ? <section role="status">
         <h2>{sending ? 'Submitting…' : current?.status === 'running' ? 'Running stress test…' : 'Waiting for the worker…'}</h2>
+        {current && Date.now() - Date.parse(current.created_at) > 300000 &&
+          <p role="alert">This run is delayed. The worker may be offline. Contact the organizer before resubmitting.</p>}
         <p>You can close this tab and check History later. A separate worker processes queued runs.</p>
         {!sending && <button onClick={() => select(null)}>Back to dashboard</button>}
       </section> : report ? <Report choice="Stress test report" report={report} idea={current.ideas.idea_text} reset={() => {
@@ -120,7 +128,7 @@ function Dashboard({review}) {
         select(null);
         window.scrollTo(0, 0);
       }}/> : <>
-        {current?.status === 'failed' && <p role="alert">Run failed. Your slot is available again.</p>}
+        {current?.status === 'failed' && <p role="alert">The simulation stopped before a report could be saved. Your slot is available again. Reopen your draft and retry once. If it fails again, contact the organizer.</p>}
         <h1>Private runs</h1>
         {idea ? <form onSubmit={submit}>
           <h2>Confirm your submission</h2>

@@ -1,0 +1,18 @@
+[Unit]
+Description=SIMULATE Claude queue worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=simulate
+WorkingDirectory=/opt/market-simulator
+EnvironmentFile=/etc/simulate-worker.env
+ExecStart=/usr/bin/python3 -m simulate_engine.worker
+Restart=always
+RestartSec=15
+TimeoutStopSec=240
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
