@@ -5,7 +5,7 @@ import {UserButton, useAuth, useUser} from '@clerk/nextjs';
 import { useEffect, useState } from 'react';
 import Report from '../web/Report';
 
-import {restore,ideaText} from '../web/intake.mjs';
+import {restore,ideaText,answerLength} from '../web/intake.mjs';
 
 export default function Home({review,workspaceUrl}) {
   const {isSignedIn,user}=useUser();
@@ -25,10 +25,11 @@ export default function Home({review,workspaceUrl}) {
 
 function Dashboard({review}) {
   const { getToken } = useAuth();
-  const [idea, setIdea] = useState('');
+  const [answers, setAnswers] = useState(null);
+  const idea = answers ? ideaText(answers) : '';
   useEffect(()=>{
     if(review){
-      try {setIdea(ideaText(restore(sessionStorage.getItem('simulate.draft.v1'))))}
+      try {setAnswers(restore(sessionStorage.getItem('simulate.draft.v1')))}
       catch {setError('Could not restore the draft. Return to the workspace to review it.')}
     }
   },[review]);
@@ -85,7 +86,7 @@ function Dashboard({review}) {
       const response = await fetch('/workspace/api/run', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await getToken() },
-        body: JSON.stringify({ idea, id, consent: 'beta-1' }), signal: AbortSignal.timeout(15000),
+        body: JSON.stringify({ answers, id, consent: 'beta-1' }), signal: AbortSignal.timeout(15000),
       });
       if (response.status === 503 && (await response.json().catch(()=>null))?.error === 'identity_unavailable') {
         return setError('Sapian could not confirm this session. No request was queued. Try again shortly.');
@@ -95,7 +96,7 @@ function Dashboard({review}) {
       if(response.status===403)return setError('An invitation and adult verification are required.');
       if(response.status===401)return setError('Sign-in expired. Reload the workspace.');
       if (!response.ok) throw new Error();
-      setIdea('');
+      setAnswers(null);
       setRequest(null);
       select(id);
       refresh(n => n + 1);
@@ -123,7 +124,7 @@ function Dashboard({review}) {
         <p>You can close this tab and check History later. A separate worker processes queued runs.</p>
         {!sending && <button onClick={() => select(null)}>Back to dashboard</button>}
       </section> : report ? <Report choice="Stress test report" report={report} idea={current.ideas.idea_text} reset={() => {
-        setIdea("");
+        setAnswers(null);
         setRequest(null);
         select(null);
         window.scrollTo(0, 0);
@@ -136,14 +137,14 @@ function Dashboard({review}) {
           <a href="/workspace">Return to edit your draft</a>
           <p>Leave out personal data and confidential details. Anthropic receives the idea text for analysis.</p>
           <p><label className="consent"><input type="checkbox" required/><span>I agree to the <a href="/workspace/beta" target="_blank" rel="noopener">beta terms and privacy policy</a> and consent to sending my idea to Anthropic.</span></label></p>
-          <button className="primary" disabled={!idea.trim() || idea.length>1000}>Run stress test <span>→</span></button>
+          <button className="primary" disabled={!idea.trim() || answerLength(answers)>1000}>Run stress test <span>→</span></button>
         </form> : <a href="/workspace">Draft an idea →</a>}
         <section>
           <h2>Run history</h2>
           <p>{data.runs.filter(r => r.status !== 'failed').length} of {data.limit} slots used</p>
           {data.runs.filter(run=>run.consent_version==="beta-1").map(run => <button className="history" key={run.id} onClick={() => {
             setRequest(null);
-            setIdea("");
+            setAnswers(null);
             select(run.id);
             window.scrollTo(0, 0);
           }}>{run.ideas.idea_text} · {run.status}</button>)}

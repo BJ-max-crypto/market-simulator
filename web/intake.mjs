@@ -21,6 +21,10 @@ export function restore(raw){
     draft.every(v=>typeof v==='string' && v.length<=1000) ? draft : questions.map(()=>'');
 }
 
+export function answerLength(answers){
+  return answers.reduce((sum, answer)=>sum+answer.trim().length,0);
+}
+
 export function ideaText(answers){
   if(!answers.slice(0,-1).every(value=>value.trim()))return '';
   return answers.map((value,i)=>value.trim()?questions[i][0]+': '+value.trim():'').filter(Boolean).join('\n');

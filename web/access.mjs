@@ -1,3 +1,4 @@
+import {answerLength, ideaText, questions} from './intake.mjs';
 export async function workspace(req, res, verify, db) {
   res.setHeader('Cache-Control', 'private, no-store');
   if (!['GET', 'POST'].includes(req.method)) return res.status(405).end();
@@ -20,8 +21,18 @@ export async function workspace(req, res, verify, db) {
     }
     if (req.method === 'POST') {
       if (req.body?.consent !== 'beta-1') return res.status(400).end();
-      const { idea, id } = req.body ?? {};
-      if (typeof idea !== 'string' || !idea.trim() || idea.length > 1000 ||
+      const { answers, id } = req.body ?? {};
+      let idea = req.body?.idea;
+      if (answers !== undefined) {
+        if (!Array.isArray(answers) || answers.length !== questions.length ||
+            !answers.every(value => typeof value === 'string') || answerLength(answers) > 1000) {
+          return res.status(400).end();
+        }
+        idea = ideaText(answers);
+      } else if (idea?.length > 1000) {
+        return res.status(400).end();
+      }
+      if (typeof idea !== 'string' || !idea.trim() ||
           !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) {
         return res.status(400).end();
       }

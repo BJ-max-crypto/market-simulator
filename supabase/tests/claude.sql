@@ -21,3 +21,23 @@ begin
   assert exists(select from reports where run_id=job);
 end $$;
 reset role;
+
+set role service_role;
+do $$
+declare
+  body text := 'Problem: ' || repeat('a',995) || E'\nSolution: b\nTarget customer: c\nMonthly price: d\nCurrent alternative: e\nChannel: f';
+  job uuid := gen_random_uuid();
+begin
+  insert into founders values ('budget',now(),now(),1);
+  assert length(body)=1086;
+  perform enqueue_claude('budget',job,body);
+  perform enqueue_claude('budget',job,body);
+  assert claim_claude()->>'idea'=body;
+  begin
+    perform enqueue_claude('budget',gen_random_uuid(),body||'x');
+    raise exception 'Expected rejection';
+  exception when raise_exception then
+    assert sqlerrm='Invalid idea';
+  end;
+end $$;
+reset role;
